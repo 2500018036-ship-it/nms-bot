@@ -3,7 +3,7 @@ export const modules = [
   { id: 'access', path: '/access', title: 'Portal Akses Terpusat', navTitle: 'Portal Akses', icon: 'window-stack', group: 'Workspace', description: 'GUI asli perangkat dan layanan di area NMS melalui sesi akses privat.' },
   { id: 'network', path: '/network', title: 'Pemantauan Jaringan', icon: 'activity', group: 'Workspace', description: 'Interface, trafik, routing, dan konektivitas VPN.' },
   { id: 'servers', path: '/servers', title: 'Server & Layanan', icon: 'hdd-stack', group: 'Workspace', description: 'Resource host, container, virtual machine, dan layanan.' },
-  { id: 'fan-control', navHidden: true, path: '/fan-control', title: 'Server Fan Control', icon: 'fan', group: 'Workspace', description: 'Sensor hardware melalui SNMP dan pengaturan kipas server melalui IPMI.' },
+  { id: 'fan-control', path: '/fan-control', title: 'Server Fan Control', navTitle: 'Kipas Server', icon: 'fan', group: 'Workspace', description: 'Sensor hardware melalui SNMP dan pengaturan kipas server melalui IPMI.' },
   { id: 'network-discovery', path: '/network-discovery', title: 'Network Discovery', icon: 'radar', group: 'Workspace', description: 'Temukan perangkat dalam subnet yang diizinkan dan setujui pemantauan SNMP.' },
   { id: 'topology', path: '/topology', title: 'Topologi', icon: 'diagram-3', group: 'Workspace', description: 'Hubungan antarperangkat berdasarkan data topologi yang terverifikasi.' },
   { id: 'devices', path: '/devices', title: 'Manajemen Perangkat dan Penemuan Otomatis', navTitle: 'Perangkat dan Penemuan', icon: 'router', group: 'Workspace', description: 'Inventaris monitoring dan kesiapan penemuan perangkat.' },

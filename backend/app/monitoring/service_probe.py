@@ -24,8 +24,11 @@ async def probe(target,address,allowed_hosts):
                 ips.append((family,str(ip)))
             if not ips:raise ValueError('dns_empty')
             family,address_ip=ips[0];ctx=None
-            if u.scheme=='https':ctx=ssl.create_default_context(cafile=os.getenv('PROXMOX_CA_FILE') if u.hostname==os.getenv('PROXMOX_HOST','192.168.20.200') else None)
-            reader,writer=await asyncio.open_connection(address_ip,port,family=family,ssl=ctx,server_hostname=u.hostname if ctx else None,limit=16384)
+            proxmox_host=os.getenv('PROXMOX_HOST','192.168.20.20')
+            is_proxmox=u.hostname==proxmox_host
+            if u.scheme=='https':ctx=ssl.create_default_context(cafile=os.getenv('PROXMOX_CA_FILE') if is_proxmox else None)
+            tls_name=(os.getenv('PROXMOX_TLS_SERVER_NAME') or u.hostname) if is_proxmox else u.hostname
+            reader,writer=await asyncio.open_connection(address_ip,port,family=family,ssl=ctx,server_hostname=tls_name if ctx else None,limit=16384)
             path=quote(u.path or '/',safe='/%:@!$&()*+,;=-._~')
             host=u.hostname+(':'+str(port) if u.port else '')
             writer.write(f'GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: NMS-Service-Observer/1\r\nConnection: close\r\n\r\n'.encode('ascii'))

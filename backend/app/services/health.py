@@ -307,7 +307,7 @@ class Monitoring:
         registry.add(Tool('get_incidents','Ambil riwayat perubahan, gangguan dan recovery untuk menjelaskan notifikasi/gangguan berdasarkan bukti. Tidak membutuhkan perubahan jaringan.',
             {'type':'object','properties':{'component':{'type':'string','enum':['all','mikrotik','wireguard','cisco','docker','debian','proxmox','devices']},
                 'limit':{'type':'integer','minimum':1,'maximum':30}},'additionalProperties':False},get_incidents))
-        legacy={'mikrotik':('192.168.20.1',8291),'technitium_dns':('192.168.20.199',53),'proxmox':('192.168.20.200',8006),'debian_ssh':('192.168.20.194',22),'web_http':('192.168.20.194',80),'web_https':('192.168.20.194',443)}
+        legacy={'mikrotik':('192.168.20.1',8291),'technitium_dns':('192.168.20.199',53),'proxmox':('192.168.20.20',8006),'debian_ssh':('192.168.20.194',22),'web_http':('192.168.20.194',80),'web_https':('192.168.20.194',443)}
         async def check_tcp_endpoint(target):
             if self.platform.inventory_authoritative():return result(target,'inventory',error='target_not_allowed')
             return await tcp.probe(target,*legacy[target])

@@ -41,11 +41,22 @@ class Platform:
                 for name,t in config.targets.items():
                     if t.get('kind')!='web':continue
                     address=t['url']
-                    if name=='proxmox':address='https://'+os.getenv('PROXMOX_HOST','192.168.20.200')+':'+os.getenv('PROXMOX_PORT','8006')+'/'
+                    if name=='proxmox':address='https://'+os.getenv('PROXMOX_HOST','192.168.20.20')+':'+os.getenv('PROXMOX_PORT','8006')+'/'
                     value={'name':t['name'],'url':address,'kind':'proxmox' if name=='proxmox' else 'application','group':'Homelab','enabled':True,'monitor_enabled':False,'poll_interval':60,'collector':'proxmox_resources' if name=='proxmox' else name,'authentication':'server-configured' if name=='proxmox' else 'external'}
                     identity='svc_'+hashlib.sha256(name.encode()).hexdigest()[:20]
                     db.execute('INSERT INTO objects VALUES(?,?,?,?,?,?)',('integrations',identity,1,json.dumps(value),now,now))
                 db.execute("INSERT INTO platform_metadata VALUES('seeded','1')")
+        if config:
+            proxmox_url=f"https://{os.getenv('PROXMOX_HOST','192.168.20.20')}:{os.getenv('PROXMOX_PORT','8006')}/"
+            legacy_url='https://192.168.20.200:8006/'
+            if proxmox_url != legacy_url:
+                with self.db() as db:
+                    rows=db.execute("SELECT id,payload FROM objects WHERE collection='integrations'").fetchall()
+                    for identity,payload in rows:
+                        value=json.loads(payload)
+                        if value.get('collector')=='proxmox_resources' and value.get('url')==legacy_url:
+                            value['url']=proxmox_url
+                            db.execute("UPDATE objects SET payload=?,revision=revision+1,updated=? WHERE collection='integrations' AND id=?",(json.dumps(value),time.time(),identity))
         os.chmod(self.path,0o600)
 
     @contextmanager
@@ -73,7 +84,7 @@ class Platform:
         models.fields(body,('method','host','reason','confirmation'),('method','host','reason','confirmation'))
         method=body['method'];address=models.host(body['host']);reason=models.text(body['reason'],20,500)
         if method not in {'routeros','proxmox'} or body['confirmation']!='SETUJUI API '+address:raise ValueError('optional_api_approval_required')
-        configured=os.getenv('MIKROTIK_HOST','192.168.20.1') if method=='routeros' else os.getenv('PROXMOX_HOST','192.168.20.200')
+        configured=os.getenv('MIKROTIK_HOST','192.168.20.1') if method=='routeros' else os.getenv('PROXMOX_HOST','192.168.20.20')
         if address!=configured:raise ValueError('credential_host_mismatch')
         with self.db() as db:
             db.execute('INSERT OR REPLACE INTO platform_metadata VALUES(?,?)',('optional_api:'+method+':'+address,json.dumps({'actor':actor,'reason':reason,'at':time.time()})))
@@ -88,7 +99,7 @@ class Platform:
         return source(self, **kwargs)
 
     def configured_hosts(self):
-        hosts={os.getenv('PROXMOX_HOST','192.168.20.200'),os.getenv('MIKROTIK_HOST','192.168.20.1')}
+        hosts={os.getenv('PROXMOX_HOST','192.168.20.20'),os.getenv('MIKROTIK_HOST','192.168.20.1')}
         for t in self.config.targets.values():
             value=t.get('host') or urlsplit(t.get('url','')).hostname
             if value:hosts.add(value)

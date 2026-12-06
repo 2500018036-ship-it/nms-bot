@@ -9,7 +9,7 @@ def binding(item):
     method=item.get('monitor_method','');ref=item.get('credential_ref','')
     if method in {'routeros','proxmox'}:
         expected='routeros-default' if method=='routeros' else 'proxmox-default'
-        host=os.getenv('MIKROTIK_HOST','192.168.20.1') if method=='routeros' else os.getenv('PROXMOX_HOST','192.168.20.200')
+        host=os.getenv('MIKROTIK_HOST','192.168.20.1') if method=='routeros' else os.getenv('PROXMOX_HOST','192.168.20.20')
         if ref!=expected or item['host']!=host:raise ValueError('credential_host_mismatch')
         return 'mikrotik_system' if method=='routeros' else 'proxmox_resources'
     if ref:raise ValueError('unexpected_credential_reference')

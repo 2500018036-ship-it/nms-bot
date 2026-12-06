@@ -95,6 +95,27 @@ class CollectorTests(unittest.IsolatedAsyncioTestCase):
         with patch('app.monitoring.web.httpx.AsyncClient',fake_client(fail)):
             self.assertEqual((await web.probe('web','https://allowlisted/'))['status'],'UNKNOWN')
 
+    async def test_proxmox_web_uses_trusted_ca_and_certificate_name(self):
+        calls={}
+        class Response:
+            status_code=401
+        class Stream:
+            async def __aenter__(self):return Response()
+            async def __aexit__(self,*args):return False
+        class Client:
+            def __init__(self,**kwargs):calls['client']=kwargs
+            async def __aenter__(self):return self
+            async def __aexit__(self,*args):return False
+            def stream(self,*args,**kwargs):calls['stream']=(args,kwargs);return Stream()
+        context=object()
+        env={'PROXMOX_HOST':'192.168.20.20','PROXMOX_TLS_SERVER_NAME':'pve.local','PROXMOX_CA_FILE':'/run/pve-root-ca.pem'}
+        with patch.dict(os.environ,env,clear=False),patch('app.monitoring.web.ssl.create_default_context',return_value=context) as create,patch('app.monitoring.web.httpx.AsyncClient',Client):
+            value=await web.probe('proxmox','https://192.168.20.20:8006/')
+        self.assertEqual(value['status'],'DEGRADED')
+        create.assert_called_once_with(cafile='/run/pve-root-ca.pem')
+        self.assertIs(calls['client']['verify'],context)
+        self.assertEqual(calls['stream'][1]['extensions'],{'sni_hostname':'pve.local'})
+
     async def test_proxmox_missing_credentials(self):
         with patch.dict(os.environ,{},clear=True):self.assertEqual((await proxmox.collect())['error'],'missing_readonly_token')
 

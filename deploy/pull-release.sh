@@ -59,6 +59,21 @@ if [[ -f /etc/theaz_access/enabled ]]; then
 fi
 compose=(docker compose --project-name nms-dashboard --env-file "$state/release.env" -f "$project/compose.yaml")
 backend_compose=(docker compose --project-name nms-bot --project-directory "$project/backend" --env-file "$state/release.env" -f "$project/backend/compose.yaml" -f "$project/deploy/backend.compose.yaml")
+if [[ -f /etc/theaz_proxmox_api/enabled ]]; then
+  [[ -s "$project/backend/pve-secrets/pve-root-ca.pem" ]] || { echo 'Enabled Proxmox monitoring requires the verified cluster CA.' >&2; exit 1; }
+  grep -q '^PROXMOX_HOST=192\.168\.20\.20$' "$project/backend/.env" || { echo 'Enabled Proxmox monitoring requires the reviewed host.' >&2; exit 1; }
+  grep -q '^PROXMOX_TLS_SERVER_NAME=pve\.local$' "$project/backend/.env" || { echo 'Enabled Proxmox monitoring requires the reviewed TLS name.' >&2; exit 1; }
+  grep -q '^PROXMOX_CA_FILE=/run/pve-root-ca\.pem$' "$project/backend/.env" || { echo 'Enabled Proxmox monitoring requires the mounted cluster CA.' >&2; exit 1; }
+  grep -q '^PROXMOX_TOKEN_ID=.\+' "$project/backend/.env" && grep -q '^PROXMOX_TOKEN_SECRET=.\+' "$project/backend/.env" || { echo 'Enabled Proxmox monitoring requires a read-only API token.' >&2; exit 1; }
+  backend_compose+=(-f "$project/deploy/proxmox-api/compose.override.yaml")
+fi
+if [[ -f /etc/theaz_fan/enabled ]]; then
+  [[ -s "$project/backend/fan-secrets/id_ed25519" && -s "$project/backend/fan-secrets/known_hosts" ]] || { echo 'Enabled fan management requires its private key and pinned host key.' >&2; exit 1; }
+  grep -q '^FAN_PROXMOX_HOST=192\.168\.20\.20$' "$project/backend/.env" || { echo 'Enabled fan management requires the reviewed Proxmox target.' >&2; exit 1; }
+  grep -q '^FAN_ASSET_ID=r710-pve$' "$project/backend/.env" && grep -q '^FAN_SNMP_USER=nmsfan$' "$project/backend/.env" || { echo 'Enabled fan management requires the reviewed asset and SNMP user.' >&2; exit 1; }
+  grep -q '^FAN_SNMP_AUTH=.\+' "$project/backend/.env" && grep -q '^FAN_SNMP_PRIV=.\+' "$project/backend/.env" || { echo 'Enabled fan management requires SNMPv3 authPriv secrets.' >&2; exit 1; }
+  backend_compose+=(-f "$project/deploy/fan-control/compose.override.yaml")
+fi
 if [[ -f /etc/theaz_access/enabled ]]; then
   backend_compose+=(-f "$project/deploy/access/backend.override.yaml")
 fi

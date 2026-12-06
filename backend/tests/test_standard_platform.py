@@ -36,7 +36,7 @@ class StandardPlatformTests(unittest.TestCase):
         self.store.approve_optional_api({'method':'routeros','host':'192.168.20.1','reason':'Read-only export is not available using standard SNMP.','confirmation':'SETUJUI API 192.168.20.1'},'admin')
         device=self.store.save('inventory',{'value':value},'admin')
         self.assertEqual(device['monitor_method'],'routeros')
-        self.assertFalse(self.store.optional_api_approved('proxmox','192.168.20.200'))
+        self.assertFalse(self.store.optional_api_approved('proxmox','192.168.20.20'))
 
     def test_per_device_idempotency_does_not_duplicate_after_network_retry(self):
         body={'value':inventory(),'request_id':'a'*32}

@@ -1,4 +1,4 @@
-export const deviceTypes = ['router', 'switch', 'server', 'hypervisor', 'container-host', 'dns', 'vpn', 'service', 'access-point','firewall','iot','generic','other']
+export const deviceTypes = ['router', 'switch', 'server', 'hypervisor', 'container-host', 'dns', 'vpn', 'service', 'access-point','firewall','iot','computer','laptop','phone','generic','other']
 export const methods = ['snmp', 'ssh', 'icmp', 'tcp', 'http', 'dns', 'api', 'agent']
 export const monitorCategories = [
   ['network_status','Status jaringan'],['latency','Latensi'],['system_information','Informasi sistem'],['cpu','CPU'],['memory','Memori'],

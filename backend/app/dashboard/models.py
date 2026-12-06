@@ -77,7 +77,7 @@ def record(collection, body, allowed_hosts=(), targets=()):
         fields(body, ('name','host','type','vendor','model','firmware','parent_id','component_kind','component_ref','dashboard_url','methods','interval','group','tags','profile','enabled','location','role','hostname','credential_ref','monitor_method','monitor_port','monitor_url','dns_query','mac_address','follow_dhcp','monitor_categories'), ('name','host','type','methods','interval','profile','enabled'))
         methods = body['methods']; tags = body.get('tags', [])
         if not isinstance(methods,list) or not methods or len(methods)>6 or any(v not in {'icmp','tcp','snmp','ssh','api','dns','http','agent'} for v in methods): raise ValueError('invalid_methods')
-        if body['type'] not in {'router','switch','server','hypervisor','container-host','dns','vpn','service','access-point','firewall','iot','generic','other'}: raise ValueError('invalid_type')
+        if body['type'] not in {'router','switch','server','hypervisor','container-host','dns','vpn','service','access-point','firewall','iot','computer','laptop','phone','generic','other'}: raise ValueError('invalid_type')
         if body['profile'] not in {'network','host','services','connectivity','virtualization','custom'}: raise ValueError('invalid_profile')
         if not isinstance(tags,list) or len(tags)>12: raise ValueError('invalid_tags')
         method=body.get('monitor_method','')

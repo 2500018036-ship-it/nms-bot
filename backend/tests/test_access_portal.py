@@ -17,7 +17,7 @@ class AccessPortalTests(unittest.TestCase):
         self.config=Path(self.tmp.name)/'targets.json'
         self.config.write_text(json.dumps({'targets':[
             {'id':'router','name':'Router','url':'http://192.168.20.1/','roles':['Administrator','Network Administrator']},
-            {'id':'server','name':'Server','url':'https://192.168.20.200:8006/','roles':['Administrator','Server Administrator']}]}))
+            {'id':'server','name':'Server','url':'https://192.168.20.20:8006/','roles':['Administrator','Server Administrator']}]}))
         self.env=patch.dict(os.environ,{'NMS_ACCESS_ENABLED':'true','NMS_ACCESS_TARGETS_FILE':str(self.config)});self.env.start()
         import json,time
         from app.dashboard.portal import initialize,entries
@@ -30,7 +30,7 @@ class AccessPortalTests(unittest.TestCase):
             value=authorize(self.store,self.session,{})
             self.assertFalse(value['enabled']);self.assertEqual(value['targets'],[])
     def test_acl_and_current_session_binding_are_authoritative(self):
-        target=next(t['id'] for t in __import__('app.dashboard.portal',fromlist=['entries']).entries(self.store) if t['url']=='https://192.168.20.200:8006/')
+        target=next(t['id'] for t in __import__('app.dashboard.portal',fromlist=['entries']).entries(self.store) if t['url']=='https://192.168.20.20:8006/')
         value=authorize(self.store,self.session,{'target':[target]})
         self.assertEqual(value['binding'],'bound-session')
         self.session['user']['role']='Network Administrator'

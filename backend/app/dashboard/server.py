@@ -71,7 +71,7 @@ class Dashboard:
             host = row.get('host') or configured.get('host') or (urlsplit(configured.get('url', '')).hostname if configured.get('url') else None)
             if source and row.get('host') and row['host']!=registered['host']:continue
             if not host and (target.startswith('mikrotik_') or target in {'wireguard', 'network_traffic'}): host = os.getenv('MIKROTIK_HOST', '192.168.20.1')
-            if not host and target == 'proxmox_resources': host = os.getenv('PROXMOX_HOST', '192.168.20.200')
+            if not host and target == 'proxmox_resources': host = os.getenv('PROXMOX_HOST', '192.168.20.20')
             if not host and target in {'debian', 'docker'}: host = self.settings.targets.get('debian_ssh', {}).get('host')
             if not host: continue
             identity = 'device_' + hashlib.sha256(host.encode()).hexdigest()[:12]

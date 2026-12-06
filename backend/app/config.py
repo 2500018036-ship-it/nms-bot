@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 DEFAULT_TARGETS = {
     "mikrotik": {"name": "MikroTik Winbox", "host": "192.168.20.1", "port": 8291, "kind": "tcp"},
     "technitium_dns": {"name": "Technitium DNS", "host": "192.168.20.199", "port": 53, "kind": "dns", "query": "example.com"},
-    "proxmox": {"name": "Proxmox HTTPS", "url": "https://192.168.20.200:8006/", "kind": "web"},
+    "proxmox": {"name": "Proxmox HTTPS", "url": "https://192.168.20.20:8006/", "kind": "web"},
     "debian_ssh": {"name": "Debian SSH", "host": "192.168.20.194", "port": 22, "kind": "tcp"},
     "web_http": {"name": "Web HTTP", "url": "http://192.168.20.194/", "kind": "web"},
     "web_https": {"name": "Web HTTPS virtual host", "url": "https://azrilachdi.web.id/", "kind": "web"},
@@ -108,12 +108,15 @@ class Settings:
             if not isinstance(devices,dict) or len(devices)>24:raise ValueError('Maksimal 24 perangkat inventaris')
             for identity,device in devices.items():
                 if not re.fullmatch(r'[a-z0-9_]{1,50}',identity) or identity in targets:raise ValueError('ID perangkat tidak valid/duplikat')
-                if not isinstance(device,dict) or set(device)-{'name','host','alert_on_unreachable','mac_address','follow_dhcp'}:raise ValueError('Field perangkat tidak valid')
+                if not isinstance(device,dict) or set(device)-{'name','host','type','alert_on_unreachable','mac_address','follow_dhcp'}:raise ValueError('Field perangkat tidak valid')
                 if type(device.get('alert_on_unreachable',False)) is not bool:raise ValueError('alert_on_unreachable harus boolean')
+                device_type=device.get('type','generic')
+                if device_type not in {'router','switch','server','hypervisor','container-host','dns','vpn','service','access-point','firewall','iot','computer','laptop','phone','generic','other'}:raise ValueError('Tipe perangkat tidak valid')
                 address=ipaddress.ip_address(device['host'])
                 if address.version!=4 or not any(address in ipaddress.ip_network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')):
                     raise ValueError('Inventaris hanya IPv4 privat hasil audit')
                 targets[identity]={'name':str(device.get('name',identity))[:80],'host':str(address),'kind':'icmp',
+                    'type':device_type,
                     'alert_on_unreachable':device.get('alert_on_unreachable',False),
                     'mac_address':str(device.get('mac_address','')).upper(),'follow_dhcp':device.get('follow_dhcp',False)}
                 if type(device.get('follow_dhcp',False)) is not bool or device.get('follow_dhcp') and not re.fullmatch(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}',device.get('mac_address','')):

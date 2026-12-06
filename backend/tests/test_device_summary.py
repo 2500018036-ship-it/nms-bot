@@ -32,7 +32,7 @@ class DeviceSummaryTests(unittest.TestCase):
     def test_proxmox_and_debian_do_not_exchange_guests_or_containers(self):
         self.sample('proxmox_resources',nodes=[dict(node='pve',cpu=.4,mem=200,maxmem=1000)],guests=[dict(vmid=100,name='vm',type='qemu',maxmem=1000,mem=100,netin=30,netout=40)])
         self.sample('docker',containers=[dict(name='nms',state='running',memory_bytes=123)])
-        prox=self.api.inventory_status(self.devices['192.168.20.200'])
+        prox=self.api.inventory_status(self.devices['192.168.20.20'])
         host=self.api.inventory_status(self.devices['192.168.20.194'])
         self.assertEqual(prox['telemetry']['guests'][0]['netin'],30)
         self.assertNotIn('containers',prox['telemetry'])

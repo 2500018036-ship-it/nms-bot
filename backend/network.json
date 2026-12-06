@@ -11,36 +11,43 @@
     "host_mikrotik": {
       "name": "MikroTik gateway",
       "host": "192.168.20.1",
+      "type": "router",
       "alert_on_unreachable": true
     },
     "host_debian": {
       "name": "Debian Docker server",
       "host": "192.168.20.194",
+      "type": "server",
       "alert_on_unreachable": true
     },
     "host_proxmox": {
       "name": "Proxmox node (ICMP)",
-      "host": "192.168.20.200",
+      "host": "192.168.20.20",
+      "type": "hypervisor",
       "alert_on_unreachable": true
     },
     "host_dns": {
       "name": "Technitium host (ICMP)",
       "host": "192.168.20.199",
+      "type": "dns",
       "alert_on_unreachable": true
     },
     "gateway_upstream": {
       "name": "Gateway upstream hasil audit route",
       "host": "192.168.18.1",
+      "type": "router",
       "alert_on_unreachable": true
     },
     "management_theaz": {
       "name": "THEAZ (DHCP management)",
       "host": "192.168.10.200",
+      "type": "computer",
       "alert_on_unreachable": false
     },
     "client_tlwr820n": {
       "name": "TLWR820N (DHCP)",
       "host": "192.168.30.194",
+      "type": "router",
       "alert_on_unreachable": true,
       "mac_address": "20:E1:5D:91:53:DC",
       "follow_dhcp": true
@@ -48,6 +55,7 @@
     "client_ajilll": {
       "name": "ajilll (DHCP)",
       "host": "192.168.30.195",
+      "type": "computer",
       "alert_on_unreachable": false,
       "mac_address": "1E:EA:0A:BD:18:6F",
       "follow_dhcp": true
@@ -55,6 +63,7 @@
     "client_iphone": {
       "name": "iPhone (DHCP)",
       "host": "192.168.30.196",
+      "type": "phone",
       "alert_on_unreachable": false
     }
   }

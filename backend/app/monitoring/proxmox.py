@@ -11,7 +11,7 @@ async def collect():
     token_id, secret = os.getenv('PROXMOX_TOKEN_ID'), os.getenv('PROXMOX_TOKEN_SECRET')
     if not token_id or not secret:
         return result('proxmox', 'PVE API', error='missing_readonly_token', detail='Proxmox VM/LXC belum disiapkan: token API read-only belum tersedia. Status guest belum dapat diperiksa.')
-    host=os.getenv('PROXMOX_HOST','192.168.20.200')
+    host=os.getenv('PROXMOX_HOST','192.168.20.20')
     port=os.getenv('PROXMOX_PORT','8006')
     base = os.getenv('PROXMOX_URL', f'https://{host}:{port}').rstrip('/')
     if not base.startswith('https://'):

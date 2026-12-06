@@ -72,6 +72,10 @@ class PlatformStoreTests(unittest.TestCase):
         self.store.save('inventory',{'value':value},'admin')
         with self.assertRaises(Conflict):self.store.save('inventory',{'value':value},'admin')
         self.assertEqual(len(self.store.list('inventory')),1)
+        for kind,host in (('computer','192.168.20.30'),('phone','192.168.20.31')):
+            with self.subTest(kind=kind):
+                item=dict(value,name=kind,host=host,type=kind)
+                self.assertEqual(self.store.save('inventory',{'value':item},'admin')['type'],kind)
     def test_accounts_password_hash_and_session_revocation(self):
         self.store.bootstrap('admin-test-'+'A'*30)
         sessions=Sessions(self.tmp.name,'viewer-test-'+'B'*30)
@@ -286,6 +290,21 @@ class ProbeSecurityTests(unittest.IsolatedAsyncioTestCase):
                 value=await probe('test','http://192.168.20.199:5380/',{'192.168.20.199'})
             self.assertEqual(value['embedding_supported'],expected);self.assertEqual(value['status'],'UP')
             self.assertEqual(len(value['configuration_hash']),64)
+
+    async def test_proxmox_service_probe_uses_cert_name_with_pinned_private_address(self):
+        from app.monitoring.service_probe import probe
+        from unittest.mock import Mock
+        loop=asyncio.get_running_loop();reader=Mock()
+        reader.readuntil=AsyncMock(return_value=b'HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n')
+        writer=Mock();writer.drain=AsyncMock();writer.wait_closed=AsyncMock()
+        context=object()
+        env={'PROXMOX_HOST':'192.168.20.20','PROXMOX_TLS_SERVER_NAME':'pve.local','PROXMOX_CA_FILE':'/run/pve-root-ca.pem'}
+        with patch.dict(os.environ,env,clear=False),patch.object(loop,'getaddrinfo',AsyncMock(return_value=[(2,1,6,'',('192.168.20.20',8006))])),patch('app.monitoring.service_probe.ssl.create_default_context',return_value=context) as create,patch('asyncio.open_connection',AsyncMock(return_value=(reader,writer))) as connect:
+            value=await probe('proxmox','https://192.168.20.20:8006/',{'192.168.20.20'})
+        create.assert_called_once_with(cafile='/run/pve-root-ca.pem')
+        self.assertIs(connect.call_args.kwargs['ssl'],context)
+        self.assertEqual(connect.call_args.kwargs['server_hostname'],'pve.local')
+        self.assertEqual(value['http_status'],401)
 
     async def test_dns_resolution_to_loopback_is_rejected_before_connect(self):
         from app.monitoring.service_probe import probe

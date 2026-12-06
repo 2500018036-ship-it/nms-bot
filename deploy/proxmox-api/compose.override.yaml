@@ -1,0 +1,4 @@
+services:
+  nms-bot:
+    volumes:
+      - ./pve-secrets/pve-root-ca.pem:/run/pve-root-ca.pem:ro

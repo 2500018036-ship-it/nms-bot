@@ -91,10 +91,10 @@ class PlatformAPI:
             from app.dashboard.permissions import permissions
             import os
             return {'permissions':sorted(permissions(session)), 'poller_address':os.getenv('NMS_POLLER_ADDRESS','192.168.20.194'),
-                'optional_methods':[{'id':method,'label':label,'host':host,'detail':'API opsional disetujui untuk metrik khusus; kredensial baca-saja tetap diverifikasi.'} for method,label,host in [('routeros','RouterOS API (opsional)',os.getenv('MIKROTIK_HOST','192.168.20.1')),('proxmox','Proxmox API (opsional)',os.getenv('PROXMOX_HOST','192.168.20.200'))] if self.store.optional_api_approved(method,host)],
+                'optional_methods':[{'id':method,'label':label,'host':host,'detail':'API opsional disetujui untuk metrik khusus; kredensial baca-saja tetap diverifikasi.'} for method,label,host in [('routeros','RouterOS API (opsional)',os.getenv('MIKROTIK_HOST','192.168.20.1')),('proxmox','Proxmox API (opsional)',os.getenv('PROXMOX_HOST','192.168.20.20'))] if self.store.optional_api_approved(method,host)],
                 'routeros_sections':[{'id':key,'label':spec.title} for key,spec in __import__('app.monitoring.mikrotik_catalog',fromlist=['SECTIONS']).SECTIONS.items()],
                 'credential_profiles':[{'id':'routeros-default','kind':'routeros','host':os.getenv('MIKROTIK_HOST','192.168.20.1'),'configured':bool(os.getenv('MIKROTIK_USER') and os.getenv('MIKROTIK_PASSWORD'))},
-                    {'id':'proxmox-default','kind':'proxmox','host':os.getenv('PROXMOX_HOST','192.168.20.200'),'configured':bool(os.getenv('PROXMOX_TOKEN_ID') and os.getenv('PROXMOX_TOKEN_SECRET'))}],
+                    {'id':'proxmox-default','kind':'proxmox','host':os.getenv('PROXMOX_HOST','192.168.20.20'),'configured':bool(os.getenv('PROXMOX_TOKEN_ID') and os.getenv('PROXMOX_TOKEN_SECRET'))}],
                 'inventory':[{**r,**self.inventory_status(r)} for r in self.store.list('inventory')]}
         if path=='/api/platform/application-logs':
             from app.dashboard.permissions import require
@@ -384,7 +384,7 @@ class PlatformAPI:
                 spec=self.owner.settings.targets.get(key,{})
                 host=spec.get('host') or urlsplit(spec.get('url','')).hostname
                 if key.startswith('mikrotik_') or key in {'wireguard','network_traffic'}:host=os.getenv('MIKROTIK_HOST','192.168.20.1')
-                elif key=='proxmox_resources':host=os.getenv('PROXMOX_HOST','192.168.20.200')
+                elif key=='proxmox_resources':host=os.getenv('PROXMOX_HOST','192.168.20.20')
                 elif key in {'debian','docker'}:host=self.owner.settings.targets.get('debian_ssh',{}).get('host')
                 if host==item['host']:targets.append(key)
         targets=list(dict.fromkeys(targets))
