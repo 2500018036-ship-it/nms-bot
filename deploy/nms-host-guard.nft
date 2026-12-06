@@ -1,0 +1,11 @@
+table inet nms_host_guard {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        ct state established,related accept
+        iifname "lo" accept
+        tcp dport 22 ip saddr { 192.168.10.0/24, 192.168.20.0/24 } accept
+        udp sport 67 udp dport 68 accept
+        ip protocol icmp ip saddr { 192.168.10.0/24, 192.168.20.0/24 } icmp type echo-request accept
+        meta l4proto ipv6-icmp accept
+    }
+}

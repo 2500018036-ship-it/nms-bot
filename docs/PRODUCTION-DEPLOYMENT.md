@@ -19,6 +19,7 @@ The server pulls public GitHub releases; no SSH key or password is stored in Act
 - `/etc/ssh/nms-vps-tunnel`: dedicated private key for the VM-to-VPS port-forward only.
 - `/etc/systemd/system/nms-vps-tunnel.service`: persistent outbound tunnel to VPS loopback port 18082.
 - `/etc/systemd/system/nms-dashboard-deploy.{service,timer}`: periodic release deployment.
+- `/etc/nftables.d/nms-host-guard.nft` and `nms-host-guard.service`: inbound filtering; SSH is allowed only from the management and server subnets. Application ports are loopback-only.
 
 The VPS SSH drop-in is `deploy/nms-vps-tunnel-sshd.conf`. The authorized key for `nms-tunnel` must additionally use `restrict,port-forwarding,permitlisten="127.0.0.1:18082",command="/bin/false"`. This combination permits only the reverse loopback listener. The existing NMS HTTPS virtual host keeps its `/access-api/` location and proxies its `/` location using `deploy/nms-vps-root-location.conf`.
 

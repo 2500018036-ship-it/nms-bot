@@ -1,0 +1,13 @@
+[Unit]
+Description=Restrict Web NMS VM inbound traffic to management networks
+Before=network-pre.target ssh.service docker.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStartPre=-/usr/sbin/nft delete table inet nms_host_guard
+ExecStart=/usr/sbin/nft -f /etc/nftables.d/nms-host-guard.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
