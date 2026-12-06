@@ -21,7 +21,7 @@ PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
 ReadWritePaths=/run/theaz_access /var/lib/theaz_access/sessions
-ReadOnlyPaths=/mnt/data/www/nms-bot/data/platform.sqlite3
+ReadOnlyPaths=/mnt/data/www/nms-dashboard/backend/data/platform.sqlite3
 ReadOnlyPaths=/var/lib/nms-dashboard-deploy
 
 [Install]

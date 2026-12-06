@@ -20,8 +20,6 @@ services:
     ports:
       - "127.0.0.1:18083:8081"
     networks:
-      web-proxy:
-        aliases: [nms-access]
       nms-backend:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -39,8 +37,6 @@ services:
       driver: json-file
       options: {max-size: "5m", max-file: "2"}
 networks:
-  web-proxy:
-    external: true
   nms-backend:
     external: true
     name: nms-bot_default
