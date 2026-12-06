@@ -1,6 +1,6 @@
 export const networkDeviceTypes = Object.freeze([
   'router', 'switch', 'firewall', 'access-point',
-  'server', 'hypervisor', 'container-host', 'dns',
+  'server', 'hypervisor', 'container-host',
 ])
 
 export function networkDeviceView(core, inventory, observed, selectedId, targets = {}) {

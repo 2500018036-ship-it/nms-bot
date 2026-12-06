@@ -14,13 +14,15 @@ test('network picker excludes DHCP clients, generic assets and web services',()=
  const inventory=[
   {id:'inv_router',host:'192.168.20.1',name:'Router utama',type:'router',enabled:true,monitor_method:'icmp'},
   {id:'inv_server',host:'192.168.20.20',name:'Proxmox',type:'hypervisor',enabled:true,monitor_method:'icmp'},
+  {id:'inv_container_host',host:'192.168.20.21',name:'Docker host',type:'container-host',enabled:true,monitor_method:'ssh'},
+  {id:'inv_dns',host:'192.168.20.53',name:'DNS',type:'dns',enabled:true,monitor_method:'dns'},
   {id:'inv_phone',host:'192.168.30.196',name:'iPhone',type:'phone',enabled:true,monitor_method:'icmp'},
   {id:'inv_vpn',host:'192.168.30.197',name:'VPN service',type:'vpn',enabled:true,monitor_method:'icmp'},
   {id:'inv_web',host:'cloud.example.test',name:'Cloud storage',type:'service',enabled:true,monitor_method:'http'},
   {id:'inv_generic',host:'192.168.30.195',name:'DHCP client',type:'generic',enabled:true,monitor_method:'icmp'},
  ]
  const view=networkDeviceView(core,inventory,[],'inv_phone')
- assert.deepEqual(view.devices.map(device=>device.id),['inv_router','inv_server'])
+ assert.deepEqual(view.devices.map(device=>device.id),['inv_router','inv_server','inv_container_host'])
  assert.equal(view.device.id,'inv_router')
  assert.deepEqual(view.interfaces.map(row=>row.name),['ether1'])
 })
