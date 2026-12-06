@@ -22,7 +22,9 @@ async def collect():
         async with httpx.AsyncClient(base_url=base+'/api2/json/', timeout=7, verify=ssl.create_default_context(cafile=os.getenv('PROXMOX_CA_FILE')), follow_redirects=False, trust_env=False,
                 headers={'Authorization': f'PVEAPIToken={token_id}={secret}'}) as client:
             async def get(path):
-                async with client.stream('GET', path) as response:
+                server_name = os.getenv('PROXMOX_TLS_SERVER_NAME')
+                extensions = {'sni_hostname': server_name} if server_name else None
+                async with client.stream('GET', path, extensions=extensions) as response:
                     response.raise_for_status()
                     body = bytearray()
                     async for chunk in response.aiter_bytes():

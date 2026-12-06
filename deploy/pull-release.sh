@@ -58,7 +58,7 @@ if [[ -f /etc/theaz_access/enabled ]]; then
   mv "$state/access-worker-image.new" "$state/access-worker-image"
 fi
 compose=(docker compose --project-name nms-dashboard --env-file "$state/release.env" -f "$project/compose.yaml")
-backend_compose=(docker compose --project-name nms-bot --project-directory /mnt/data/www/nms-bot --env-file "$state/release.env" -f /mnt/data/www/nms-bot/compose.yaml -f "$project/deploy/backend.compose.yaml")
+backend_compose=(docker compose --project-name nms-bot --project-directory "$project/backend" --env-file "$state/release.env" -f "$project/backend/compose.yaml" -f "$project/deploy/backend.compose.yaml")
 if [[ -f /etc/theaz_access/enabled ]]; then
   backend_compose+=(-f "$project/deploy/access/backend.override.yaml")
 fi

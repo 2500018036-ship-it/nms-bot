@@ -8,7 +8,8 @@ COPY src ./src
 COPY public ./public
 COPY template-dashboard/src-modern/styles ./template-dashboard/src-modern/styles
 COPY template-dashboard/src-modern/scripts/utils ./template-dashboard/src-modern/scripts/utils
-ENV VITE_NMS_API_ENABLED=true VITE_NMS_API_BASE=/nms-api
+ARG VITE_NMS_ADMIN_ONLY=false
+ENV VITE_NMS_API_ENABLED=true VITE_NMS_API_BASE=/nms-api VITE_NMS_ADMIN_ONLY=${VITE_NMS_ADMIN_ONLY}
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS production

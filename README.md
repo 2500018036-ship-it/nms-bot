@@ -6,6 +6,8 @@ React 0.5.0 menggunakan template pengguna **Metis Bootstrap Admin 3.6.0**. Front
 
 Fitur yang telah diterapkan: monitoring aktual, Proxmox node/VM/storage, detail perangkat/layanan, katalog dan launcher dinamis, editor topologi persisten, metadata inventaris, System Settings/maintenance/backup konfigurasi, role/ACK/audit, log NMS, laporan histori/CSV/print PDF, dan AI Assistant dengan tool read-only.
 
+Panduan monitoring Dell R710 yang baru berada di [Server & Layanan](docs/SERVER-LAYANAN.md). Pengendalian kipas dan prosedur keselamatannya tetap didokumentasikan terpisah di [Server Fan Control](docs/SERVER-FAN-CONTROL.md).
+
 Status lengkap, endpoint, batas keamanan, rollback dan pekerjaan yang masih terhambat tersedia pada [laporan implementasi 24 Oktober](docs/UNIFIED-PLATFORM-REPORT.md). Tidak semua target sehat: MikroTik menunggu perbaikan group read-only, Cisco menunggu IP/SNMP, dan statistik Technitium menunggu token khusus. Tidak ada dummy sebagai data produksi.
 
 ## Menjalankan

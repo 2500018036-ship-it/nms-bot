@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Graph, getDefaultPlugins, RubberBandHandler, InternalEvent, UndoManager, Point } from '@maxgraph/core'
 import '@maxgraph/core/css/common.css'
 import { iconURL } from '../data/networkIcons'
+import { isLiveClientId } from '../data/topologyClients'
 
 const colors = { UP: '#198754', DOWN: '#dc3545', DEGRADED: '#b77900', UNKNOWN: '#64748b', DISABLED: '#64748b' }
 const clamp = (value, min = -5000, max = 5000) => Math.max(min, Math.min(max, Math.round(value)))
@@ -24,22 +25,36 @@ export default function TopologyCanvas(props) {
       frame = 0
       const keep = new Set()
       for (const cell of graph.getChildEdges(parent)) {
-        if (!latest.current.animateEdge?.(edges.get(cell.id))) continue
+        const flow = latest.current.animateEdge?.(edges.get(cell.id))
+        if (!flow) continue
         const points = graph.view.getState(cell)?.absolutePoints?.filter(Boolean)
         if (!points || points.length < 2) continue
         const d = points.map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' ')
+        const reverse = [...points].reverse().map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' ')
+        const directions = [flow.forward, flow.reverse].map((rate) =>
+          rate > 0 ? Math.max(1.2, 4.6 - Math.log10(Math.max(rate, 1)) / 3).toFixed(1) : '')
+        const key = d + directions.join('|')
         keep.add(cell.id)
         let item = packets.get(cell.id)
-        if (!item) {
-          const group = document.createElementNS(overlay.namespaceURI,'g'); const motions = []
-          for (let i=0;i<2;i++) {
-            const dot = document.createElementNS(overlay.namespaceURI,'circle'); dot.setAttribute('r','3'); dot.setAttribute('fill','#16a34a')
-            const motion = document.createElementNS(overlay.namespaceURI,'animateMotion'); motion.setAttribute('dur','3s'); motion.setAttribute('repeatCount','indefinite'); motion.setAttribute('begin',`${-i*1.5}s`)
-            dot.appendChild(motion); group.appendChild(dot); motions.push(motion)
+        if (item?.key !== key) {
+          item?.group.remove()
+          const group = document.createElementNS(overlay.namespaceURI,'g')
+          const glow = document.createElementNS(overlay.namespaceURI,'path')
+          glow.setAttribute('d', d); glow.setAttribute('class', 'nms-traffic-glow'); group.appendChild(glow)
+          for (const [direction, duration] of directions.entries()) {
+            if (!duration) continue
+            for (let i = 0; i < 4; i++) {
+              const dot = document.createElementNS(overlay.namespaceURI,'circle')
+              dot.setAttribute('r', i % 2 ? '2' : '2.8')
+              dot.setAttribute('class', direction ? 'nms-traffic-particle nms-traffic-return' : 'nms-traffic-particle')
+              const motion = document.createElementNS(overlay.namespaceURI,'animateMotion')
+              motion.setAttribute('dur',duration+'s'); motion.setAttribute('repeatCount','indefinite')
+              motion.setAttribute('begin',`${-i*Number(duration)/4}s`); motion.setAttribute('path',direction?reverse:d)
+              dot.appendChild(motion); group.appendChild(dot)
+            }
           }
-          overlay.appendChild(group); item={group,motions,d:''}; packets.set(cell.id,item)
+          overlay.appendChild(group); item={group,key}; packets.set(cell.id,item)
         }
-        if (item.d!==d) { item.motions.forEach((motion)=>motion.setAttribute('path',d)); item.d=d }
       }
       for (const [key,item] of packets) if(!keep.has(key)) { item.group.remove(); packets.delete(key) }
     }
@@ -50,7 +65,9 @@ export default function TopologyCanvas(props) {
     graph.setConnectable(true); graph.setPanning(true); graph.setHtmlLabels(false)
     graph.setAllowDanglingEdges(false); graph.setAllowLoops(false); graph.setCellsEditable(false); graph.setCellsCloneable(false); graph.setTooltips(true)
     const validateEdge = graph.getEdgeValidationError.bind(graph)
-    graph.getEdgeValidationError = (edge, source, target) => graph.getChildEdges(parent).length >= 200 && !graph.getChildEdges(parent).includes(edge) ? 'Maksimal 200 koneksi.' : validateEdge(edge, source, target)
+    graph.getEdgeValidationError = (edge, source, target) => isLiveClientId(source?.id) || isLiveClientId(target?.id)
+      ? 'Koneksi klien mengikuti hasil polling.'
+      : graph.getChildEdges(parent).filter((cell) => !isLiveClientId(cell.id)).length >= 200 && !graph.getChildEdges(parent).includes(edge) ? 'Maksimal 200 koneksi.' : validateEdge(edge, source, target)
     graph.getPlugin('PanningHandler').useLeftButtonForPanning = true
     graph.getPlugin('PanningHandler').ignoreCell = false
     graph.getPlugin('PopupMenuHandler')?.setEnabled(false)
@@ -75,7 +92,7 @@ export default function TopologyCanvas(props) {
         edges.set(cell.id, edge); return edge
       })
       const next = { ...previous, nodes: nextNodes, links: nextEdges }
-      if (next.nodes.length > 100 || next.links.length > 200) { undo.undo(); return }
+      if (next.nodes.filter((node) => !isLiveClientId(node.id)).length > 100 || next.links.filter((edge) => !isLiveClientId(edge.id)).length > 200) { undo.undo(); return }
       fingerprint = constrained ? '' : contentKey(next)
       latest.current.onChange(next)
     }
@@ -148,6 +165,7 @@ export default function TopologyCanvas(props) {
                 nodes.set(node.id, node)
                 const width = node.width || 72; const height = node.height || 64
                 const style = {shape:'image',image:iconURL(node.icon||node.kind),imageAspect:true,fillColor:'none',strokeColor:'none',imageBackground:'none',imageBorder:'none',verticalLabelPosition:'bottom',verticalAlign:'top',align:'center',whiteSpace:'wrap',spacingTop:8,fontColor:'#172033',fontSize:12}
+                if (isLiveClientId(node.id)) Object.assign(style, { movable:false, resizable:false, deletable:false })
                 let cell=model.getCell(node.id)
                 if(!cell) cell=graph.insertVertex({parent,id:node.id,value:node.name,position:[node.x-width/2,node.y-height/2],size:[width,height],style})
                 else { const geometry=cell.geometry.clone(); Object.assign(geometry,{x:node.x-width/2,y:node.y-height/2,width,height}); model.setGeometry(cell,geometry); model.setStyle(cell,style); model.setValue(cell,node.name) }
@@ -157,7 +175,7 @@ export default function TopologyCanvas(props) {
                 if (!cells.has(edge.source) || !cells.has(edge.target)) continue
                 edges.set(edge.id, edge)
                 let cell=model.getCell(edge.id)
-                if(!cell) cell=graph.insertEdge({ parent, id: edge.id, value: edge.label || edge.type, source: cells.get(edge.source), target: cells.get(edge.target) })
+                if(!cell) cell=graph.insertEdge({ parent, id: edge.id, value: edge.label || edge.type, source: cells.get(edge.source), target: cells.get(edge.target), ...(isLiveClientId(edge.id) ? { style:{dashed:true,movable:false,deletable:false,bendable:false} } : {}) })
                 else { model.setValue(cell,edge.label||edge.type); model.setTerminal(cell,cells.get(edge.source),true); model.setTerminal(cell,cells.get(edge.target),false) }
                 const geometry=cell.geometry.clone(); geometry.points=(edge.points||[]).map((point)=>new Point(point.x,point.y)); model.setGeometry(cell,geometry)
               }

@@ -20,7 +20,8 @@ def metadata(value, key='', kind=''):
     if out.get('severity') not in {'INFO', 'WARNING', 'CRITICAL'}:
         evidence = value.get('value') if isinstance(value.get('value'), dict) else {}
         number = evidence.get('value')
-        critical = kind == 'ALERT' and any(k in key for k in ('storage', 'disk')) and type(number) in (int, float) and number >= 95
+        critical = kind == 'ALERT' and ((key.startswith('server_r710:') and evidence.get('status')=='Critical')
+                   or (any(k in key for k in ('storage', 'disk')) and type(number) in (int, float) and number >= 95))
         out['severity'] = 'INFO' if kind != 'ALERT' else 'CRITICAL' if critical else 'WARNING'
         out['severity_source'] = 'rule_default'
     return out
@@ -29,7 +30,8 @@ def evidence(value):
     allowed = {'status','method','error','value','threshold','hysteresis','state','health','running','disabled',
         'restart_delta_15m','name','node','interface','source','previous','current','bits_per_second','baseline_bps',
         'handshake_age_seconds','scope','certainty','host','direction','utilization_percent','capacity_bps',
-        'cpu_percent','memory_percent','latency_ms','http_status','rx_percent','tx_percent','sustained_seconds','duplex','rx_bps','tx_bps','threshold_seconds','reason'}
+        'cpu_percent','memory_percent','latency_ms','http_status','rx_percent','tx_percent','sustained_seconds','duplex','rx_bps','tx_bps','threshold_seconds','reason',
+        'metric','unit','reading'}
     out = {}
     if not isinstance(value, dict): return out
     for key in allowed & value.keys():

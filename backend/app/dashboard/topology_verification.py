@@ -69,6 +69,14 @@ def verify(graph, store, samples, now=None):
         elif edge.get('vlan') or edge['type'] not in {'Ethernet', 'Fiber', 'Physical', 'Logical', 'Trunk', 'Access', 'LAG/LACP'}:
             row['message'] = 'Jenis relasi ini memerlukan bukti khusus (VLAN, route, peer VPN, atau asosiasi wireless); neighbor Ethernet tidak cukup.'
         else:
+            for local, remote, side in ((ar, br, 'source'), (br, ar, 'target')):
+                evidence = snmp_link(edge, side, local, remote, samples, now)
+                if evidence:
+                    row.update(evidence)
+                    break
+            if row['verified']:
+                links.append(row)
+                continue
             for local, remote, local_row, side in ((a, b, ar, 'source'), (b, a, br, 'target')):
                 source = store.source(identity=local['id'])
                 targets = set(json.loads(source[3])) if source and source[0] == local['host'] else {local_row['target']}
@@ -121,10 +129,65 @@ def verify(graph, store, samples, now=None):
                     if row['verified']: break
                 if row['verified']: break
         links.append(row)
-    valid = bool(result_nodes) and all(n['ready'] for n in result_nodes) and all(e['verified'] for e in links)
-    return dict(checked_at=now, valid=valid, nodes=result_nodes, links=links,
+    reached = {result_nodes[0]['id']} if result_nodes else set()
+    verified_ids = {row['id'] for row in links if row['verified']}
+    while True:
+        connected = reached | {other for edge in graph['links'] if edge['id'] in verified_ids
+                               for node, other in ((edge['source'], edge['target']), (edge['target'], edge['source']))
+                               if node in reached}
+        if connected == reached:
+            break
+        reached = connected
+    connected = bool(result_nodes) and len(reached) == len(result_nodes)
+    valid = connected and len(result_nodes) >= 2 and all(n['ready'] for n in result_nodes) and all(e['verified'] for e in links)
+    return dict(checked_at=now, valid=valid, connected=connected, nodes=result_nodes, links=links,
                 summary=dict(recognized=sum(n['recognized'] for n in result_nodes), nodes=len(result_nodes),
                              verified=sum(e['verified'] for e in links), unproven=sum(not e['verified'] for e in links)))
+
+
+def snmp_link(edge, side, local, remote, samples, now):
+    source, target = samples.get(local['target']), samples.get(remote['target'])
+    if not fresh(source, now) or not fresh(target, now) or edge.get('target_port' if side == 'source' else 'source_port'):
+        return None
+    identities = {}
+    for sample in samples.values():
+        if fresh(sample, now):
+            for neighbor in sample.get('topology_neighbors', []):
+                address, mac = neighbor.get('host'), neighbor.get('mac')
+                if neighbor.get('protocol') == 'ARP' and address and mac:
+                    identities.setdefault(address, {})[mac] = sample
+    remote_identities = identities.get(remote['host'], {})
+    remote_ports = {row.get('mac') for row in target.get('topology_neighbors', []) if row.get('protocol') == 'LLDP-local'} - {None, ''}
+    remote_name = target.get('system_info', {}).get('name', '').casefold()
+    for neighbor in source.get('topology_neighbors', []):
+        protocol, port_name = neighbor.get('protocol'), neighbor.get('port')
+        if edge.get(side+'_port') and edge[side+'_port'] != port_name:
+            continue
+        mac = neighbor.get('mac')
+        identity_source = remote_identities.get(mac) if len(remote_identities) == 1 else None
+        if protocol == 'LLDP':
+            matches = bool(identity_source or mac in remote_ports or remote_name and neighbor.get('name', '').casefold() == remote_name)
+            allowed = edge['type'] in {'Ethernet', 'Physical', 'Logical'}
+        elif protocol == 'ARP':
+            matches = neighbor.get('host') == remote['host'] and bool(mac)
+            allowed = edge['type'] == 'Logical'
+        elif protocol == 'FDB':
+            matches = bool(identity_source)
+            allowed = edge['type'] == 'Logical'
+        else:
+            continue
+        port = next((row for row in source.get('interfaces', []) if row.get('name') == port_name and row.get('status') == 'UP'), None)
+        if not matches or not allowed or not port:
+            continue
+        traffic = {key: port[key] for key in ('rx_bps', 'tx_bps') if type(port.get(key)) in (float, int)}
+        return dict(status='VERIFIED', verified=True, animate=any(rate > 0 for rate in traffic.values()),
+                    expires_at=min(expiry(source), expiry(target), expiry(identity_source or source)),
+                    message={'LLDP': 'Tetangga langsung LLDP dan port lokal UP terverifikasi.',
+                             'ARP': 'Tetangga IP terkonfirmasi pada interface lokal dengan ARP dan polling aktif.',
+                             'FDB': 'Jalur switching logis terverifikasi: MAC host dipelajari pada port ini.'}[protocol],
+                    evidence=[dict(collector=local['target'], protocol=protocol, host=local['host'],
+                                   remote_host=remote['host'], port=port_name, side=side, sampled=source['sample_epoch'])],
+                    traffic=traffic)
 
 
 def expiry(sample):

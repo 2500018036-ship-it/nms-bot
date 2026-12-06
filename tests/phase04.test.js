@@ -4,7 +4,7 @@ import { createApiClient } from '../src/data/apiClient.js'
 import { adaptEvidence, adaptIncident, adaptJournal, incidentIdValid, journalParams } from '../src/data/journalModel.js'
 import { isGatewayRequest } from '../config/devProxy.js'
 
-const filters = { page: 1, pageSize: 25, q: '', severity: 'all', device: '', period: '24h', source: 'all', category: 'all', status: 'ACTIVE' }
+const filters = { page: 1, pageSize: 25, q: '', severity: 'all', device: '', period: '24h', source: 'all', category: 'all', scope: 'all', status: 'ACTIVE' }
 const incident = { id: 'inc_event_12', key: 'dns:availability', status: 'RECOVERED', severity: 'CRITICAL', first_seen: 100, updated_at: 200, resolved_at: 200, acknowledgment: { supported: false }, timeline: [{ id: 'event_12', time: 100, kind: 'ALERT', detail: { title: 'DNS', severity: 'CRITICAL' }, evidence: { status: 'DOWN', password: 'never-forward' } }] }
 test('journal client encodes filters and only permits read endpoints and validated IDs', async () => {
   const calls = []
@@ -14,14 +14,16 @@ test('journal client encodes filters and only permits read endpoints and validat
   assert.equal(calls[0].options.method, 'GET')
   await assert.rejects(client.journal('exec', {}), { code: 'target_not_allowed' })
   await assert.rejects(client.journal('logs', { url: 'https://evil.example' }), { code: 'invalid_filter' })
+  await client.journal('logs', { scope: 'server' }); assert.match(calls[1].url, /scope=server/)
   await assert.rejects(client.incident('../../etc/passwd'), { code: 'target_not_allowed' })
-  await client.incident('inc_event_12'); assert.equal(calls.length, 2)
+  await client.incident('inc_event_12'); assert.equal(calls.length, 3)
 })
 test('WIB custom time range is explicit and invalid future or inverted range is rejected', () => {
   const now = Date.parse('2026-10-23T15:00:00+07:00') / 1000
   const actual = journalParams({ ...filters, period: 'custom', start: '2026-10-23T12:00', end: '2026-10-23T13:00' }, 'logs', now)
   assert.equal(actual.to - actual.from, 3600)
   assert.equal(actual.from, Date.parse('2026-10-23T05:00:00Z') / 1000)
+  assert.equal(journalParams({ ...filters, scope: 'network' }, 'logs', now).scope, 'network')
   for (const patch of [{ start: '', end: '' }, { start: '2026-10-23T14:00', end: '2026-10-23T13:00' }, { start: '2026-10-23T16:00', end: '2026-10-23T17:00' }]) assert.throws(() => journalParams({ ...filters, period: 'custom', ...patch }, 'logs', now), { code: 'invalid_filter' })
 })
 test('pagination window stays anchored and inactive data is never fabricated', () => {

@@ -1,5 +1,9 @@
 """Read-only SNMPv2c/v3 polling for system identity and standard IF-MIB."""
+import asyncio
 from datetime import datetime, timezone
+import ipaddress
+import json
+import os
 import time
 
 from app.monitoring.common import result
@@ -88,6 +92,9 @@ async def probe(target, host, port, config, categories, previous=None):
     try:
         started=time.monotonic()
         address=await UdpTransportTarget.create((host,port),timeout=1.5,retries=0)
+        source = json.loads(os.getenv('NMS_SNMP_SOURCE_MAP', '{}')).get(host)
+        if source:
+            address.set_local_address((str(ipaddress.IPv4Address(source)), 0))
         wanted=[ObjectType(ObjectIdentity(oid)) for oid in SYS_OIDS.values()]
         indication,status,index,varbinds=await get_cmd(engine,auth,address,ContextData(),*wanted,lookupMib=False)
         if indication:
@@ -107,6 +114,20 @@ async def probe(target, host, port, config, categories, previous=None):
         count=min(reported or 128,128)
         interfaces=[]
         requested=set(categories or ())
+        identity_mac = ''
+        if 'discovery_identity' in requested:
+            index_oid = f'1.3.6.1.2.1.4.20.1.2.{host}'
+            error, status, _, values = await get_cmd(engine, auth, address, ContextData(),
+                ObjectType(ObjectIdentity(index_oid)), lookupMib=False)
+            interface_index = _number(_value(values[0])) if not error and not status and values else None
+            if interface_index:
+                mac_oid = f'1.3.6.1.2.1.2.2.1.6.{interface_index}'
+                error, status, _, values = await get_cmd(engine, auth, address, ContextData(),
+                    ObjectType(ObjectIdentity(mac_oid)), lookupMib=False)
+                if not error and not status and values and _value(values[0]) is not None:
+                    raw_mac = values[0][1].asOctets()
+                    if len(raw_mac) == 6 and any(raw_mac) and not raw_mac[0] & 1:
+                        identity_mac = ':'.join(f'{byte:02X}' for byte in raw_mac)
         if requested.intersection({'interfaces','traffic','bandwidth'}):
             names=await _interface_names(engine,auth,address,count)
             discovered=sorted(names)
@@ -144,12 +165,24 @@ async def probe(target, host, port, config, categories, previous=None):
                             interface['rx_bps']=round((rx-old_rx)*8/elapsed,2)
                             interface['tx_bps']=round((tx-old_tx)*8/elapsed,2)
                             interface['sample_seconds']=round(elapsed,2)
+                            capacity = interface['capacity_bps']
+                            busiest = max(interface['rx_bps'], interface['tx_bps'])
+                            if capacity and busiest <= capacity:
+                                interface['utilization_percent'] = round(100 * busiest / capacity, 2)
                     interfaces.append(interface)
             if interfaces:telemetry['interfaces']=interfaces
         from app.monitoring.snmp_resources import collect as resources
         extra=await resources(engine,auth,address,requested)
+        topology_kind = next((kind for kind in ('router', 'switch') if 'topology_' + kind in requested), '')
+        if topology_kind and interfaces:
+            from app.monitoring.snmp_topology import collect as topology
+            try:
+                extra['topology_neighbors'] = await asyncio.wait_for(topology(engine,auth,address,interfaces,topology_kind), 5)
+            except (TimeoutError, OSError, ValueError):
+                pass
         return result(target,'SNMPv3' if config['version']=='v3' else 'SNMPv2c','UP',host=host,
             latency_ms=round((time.monotonic()-started)*1000,2),system_info=telemetry['system_info'],uptime_seconds=telemetry['uptime_seconds'],
+            **({'mac_address': identity_mac} if 'discovery_identity' in requested else {}),
             interfaces=interfaces,interface_count=reported,collected_interface_count=len(interfaces),scan_truncated=bool(reported and reported>len(interfaces) and requested.intersection({'interfaces','traffic','bandwidth'})),detected_oids=['SNMPv2-MIB::sysDescr.0','SNMPv2-MIB::sysName.0']+(['IF-MIB'] if interfaces else []),**extra)
     except Exception:
         return result(target,'SNMP',error='snmp_request_failed',host=host)

@@ -1,0 +1,4 @@
+services:
+  nms-bot:
+    volumes:
+      - ./fan-secrets:/run/theaz-fan-ssh:ro

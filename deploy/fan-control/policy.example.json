@@ -1,0 +1,8 @@
+{
+  "asset_id": "r710-pve",
+  "min_speed": 40,
+  "warning_c": 65,
+  "critical_c": 75,
+  "required_temperatures": ["Ambient Temp"],
+  "min_coretemp_sensors": 8
+}

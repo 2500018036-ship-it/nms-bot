@@ -11,7 +11,7 @@ export const profiles = {
   host: { label: 'Host resources', metrics: ['CPU', 'RAM', 'Disk', 'Uptime'] },
   virtualization: { label: 'Virtualization', metrics: ['Node', 'VM/LXC', 'Storage'] },
   services: { label: 'Service health', metrics: ['HTTP/DNS/API availability', 'Response time'] },
-  custom: { label: 'Custom / capability-based', metrics: ['Metrik mengikuti kemampuan collector'] },
+  custom: { label: 'Custom / capability-based', metrics: ['Metrik mengikuti kemampuan monitoring'] },
 }
 const allowed = new Set(['id', 'name', 'host', 'type', 'vendor', 'model', 'firmware', 'parent_id', 'component_kind', 'component_ref', 'dashboard_url', 'methods', 'interval', 'group', 'tags', 'profile', 'enabled','location','role','hostname','credential_ref','monitor_method','monitor_port','monitor_url','dns_query','mac_address','follow_dhcp','monitor_categories'])
 const clean = (v) => typeof v === 'string' ? v.trim() : ''

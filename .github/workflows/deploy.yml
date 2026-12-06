@@ -95,7 +95,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --latest
           else
-            gh release create "$TAG" nms-dashboard-image.tar.gz deployment.json --target "$REVISION" --title "Production $REVISION" --notes 'Docker image built and tested by GitHub Actions. Automatically deployed on 192.168.20.195.' --latest
+            gh release create "$TAG" nms-dashboard-image.tar.gz deployment.json --target "$REVISION" --title "Production $REVISION" --notes 'Docker image built and tested by GitHub Actions. Automatically deployed on 192.168.20.194.' --latest
           fi
 
   verify:

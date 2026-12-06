@@ -16,6 +16,7 @@ class Sessions:
     def __init__(self, directory, password):
         self.path = Path(directory) / 'dashboard-auth.sqlite3'
         self.password = password
+        self.admin_only = os.getenv('DASHBOARD_ADMIN_ONLY') == 'true'
         self.accounts = Platform(directory)
         self.accounts.bootstrap(os.getenv('DASHBOARD_ADMIN_PASSWORD',''))
         with closing(self.connect()) as db:
@@ -31,6 +32,8 @@ class Sessions:
             if not old or not hmac.compare_digest(old[0], fingerprint):
                 db.execute('DELETE FROM sessions')
                 db.execute("INSERT OR REPLACE INTO auth_metadata VALUES('credential',?)", (fingerprint,))
+            if self.admin_only:
+                db.execute("DELETE FROM sessions WHERE username != 'admin'")
             db.commit()
         os.chmod(self.path, 0o600)
 
@@ -51,6 +54,8 @@ class Sessions:
         except (KeyError, ValueError): return ''
 
     def login(self, username, password, remember=False):
+        if self.admin_only and username != 'admin':
+            return None
         if username=='nms':
             if not hmac.compare_digest(password.encode(),self.password.encode()):return None
             user={'username':'nms','name':'NMS Operator','role':'Read-only operator'};revision=0
@@ -77,6 +82,8 @@ class Sessions:
             row = db.execute('SELECT expires,seen,idle,username,user_revision FROM sessions WHERE digest=?', (digest,)).fetchone()
             if not row: return None
             expires, seen, idle, username, revision = row
+            if self.admin_only and username != 'admin':
+                return None
             user={'username':'nms','name':'NMS Operator','role':'Read-only operator'} if username=='nms' else self.accounts.user(username)
             if not user or username!='nms' and user.get('revision')!=revision:
                 db.execute('DELETE FROM sessions WHERE digest=?',(digest,));db.commit();return None

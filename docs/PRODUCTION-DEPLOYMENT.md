@@ -2,54 +2,47 @@
 
 Public URL: https://nms.azrilachdi.web.id
 
-Traffic path: Azure gateway `20.194.8.143` (Nginx / Let's Encrypt) Ã¢â€ â€™ web server `192.168.20.195:80` (existing Nginx Proxy Manager) Ã¢â€ â€™ `nms-dashboard:8080` Ã¢â€ â€™ existing `nms-bot:8765` for `/nms-api/` requests. All application containers and monitoring data stay on `192.168.20.195`. The backend's loopback port is not published to the internet.
+The application and its SQLite data run on the Debian Web NMS VM at `192.168.20.194`. Dashboard and backend Docker ports bind to loopback only. A restricted outbound SSH tunnel from that VM forwards its dashboard port to `127.0.0.1:18080` on the Azure VPS (`20.194.8.143`), where the existing Nginx HTTPS virtual host proxies requests. No application port is opened on the public interface.
 
 ## CI/CD
 
-Push to `main` runs lint, frontend tests and a production build in GitHub Actions. Pull requests run these checks without publishing. A passing main build produces a Docker image labelled with the exact commit, smoke tests the container, and publishes the compressed image plus its SHA-256 in an immutable release named `deploy-<commit>`.
+Pushes to `main` run frontend lint, JavaScript tests, frontend build, backend regression tests and access portal checks. A passing build creates revision-labelled dashboard/backend images, smoke-tests the dashboard and publishes the exact tested images plus a SHA-256 manifest in an immutable GitHub release. A root-owned systemd timer on `192.168.20.194` downloads only that release, verifies the checksum and image revision, and applies Docker Compose. It checks container health and that the unauthenticated API returns 401. A failed rollout restores the prior image. The final Actions job verifies the deployed revision and public HTTPS/API behavior.
 
-The root-owned systemd timer on the web server checks the latest release every 60Ã¢â‚¬â€œ70 seconds. It downloads the image from the fixed repository URL, verifies its checksum and revision, then applies Docker Compose and checks container health and authenticated API protection. An unsuccessful rollout restores the previous image and blocks repeated deployment of the failed commit. The final Actions job waits for HTTPS to report its commit and verifies API protection before succeeding. No SSH password or private key is stored in GitHub Actions.
+The server pulls public GitHub releases; no SSH key or password is stored in Actions. Compose, the backend environment file, deployment helper and systemd units are host configuration. Keep all secrets out of Git.
 
-Compose and the deployment helper are server infrastructure. A code release updates the image; edits to Compose, systemd units or the helper must also be installed on the server by an administrator.
+## VM layout
 
-## Server files
+- `/mnt/data/www/nms-dashboard/`: full source checkout, frontend/backend Compose files, and deployment helper.
+- `/mnt/data/www/nms-dashboard/backend/.env`: backend secrets, mode 0600, root-owned.
+- `/mnt/data/www/nms-dashboard/backend/data/`: SQLite state and encrypted credentials.
+- `/var/lib/nms-dashboard-deploy/`: release environment, deployment lock, revision and rollback metadata.
+- `/etc/ssh/nms-vps-tunnel`: dedicated private key for the VM-to-VPS port-forward only.
+- `/etc/systemd/system/nms-vps-tunnel.service`: persistent outbound tunnel to VPS loopback port 18082.
+- `/etc/systemd/system/nms-dashboard-deploy.{service,timer}`: periodic release deployment.
 
-- `/mnt/data/www/nms-dashboard/compose.yaml`: root-owned production Compose file.
-- `/usr/local/sbin/nms-dashboard-pull-release`: installed copy of `deploy/pull-release.sh`.
-- `/etc/systemd/system/nms-dashboard-deploy.{service,timer}`: deployment service and schedule.
-- `/var/lib/nms-dashboard-deploy/`: current/previous image, release metadata and deployment lock.
-- `/mnt/data/nginx-proxy-manager/data/nginx/custom/nms-dashboard.conf`: NMS internal virtual host, included from `http.conf`.
-- Gateway `/etc/nginx/sites-available/nms.azrilachdi.web.id`: domain proxy and Certbot-managed TLS.
+The VPS SSH drop-in is `deploy/nms-vps-tunnel-sshd.conf`. The authorized key for `nms-tunnel` must additionally use `restrict,port-forwarding,permitlisten="127.0.0.1:18082",command="/bin/false"`. This combination permits only the reverse loopback listener. The existing NMS HTTPS virtual host keeps its `/access-api/` location and proxies its `/` location using `deploy/nms-vps-root-location.conf`.
 
-Required existing Docker networks: `web-proxy`, `nms-bot_default`. The NMS backend, database, sessions, encrypted credentials and collector configuration remain managed by the existing `/mnt/data/www/nms-bot` installation.
+Compose publishes dashboard on VM loopback `127.0.0.1:18082` and backend API on `127.0.0.1:8765`. The tunnel account on the VPS may bind only `127.0.0.1:18080`; the private key cannot open a shell or forward other ports. The frontend-to-backend Docker network is private to the host.
+
+## Security controls
+
+- Dashboard access uses the bootstrapped `admin` account, a generated password of at least 24 characters, opaque revocable sessions and `DASHBOARD_ADMIN_ONLY=true`.
+- The reverse proxy validates same-origin API writes, strips Authorization, applies Secure/HttpOnly/SameSite=Strict cookie flags, rejects unknown public hosts, and redirects HTTP to HTTPS.
+- Containers run non-root with read-only root filesystems, dropped Linux capabilities, `no-new-privileges`, bounded CPU/memory/PIDs, bounded logs and no published backend port.
+- Docker's unauthenticated TCP API is not enabled. Keep management SSH key-based on the public VPS. The VM's SSH service stays private to the LAN.
+- The host-level fan-control integration remains unconfigured unless its separate SNMPv3/IPMI/SSH prerequisites and physical safety procedure are deliberately set up.
 
 ## Operations
 
 ```bash
-sudo systemctl status nms-dashboard-deploy.timer
-sudo journalctl -u nms-dashboard-deploy.service -n 50 --no-pager
-sudo docker ps --filter name=nms-dashboard
-sudo cat /var/lib/nms-dashboard-deploy/current-revision
+systemctl status nms-dashboard-deploy.timer nms-vps-tunnel.service
+journalctl -u nms-dashboard-deploy.service -n 50 --no-pager
+docker compose --project-name nms-dashboard --env-file /var/lib/nms-dashboard-deploy/release.env -f /mnt/data/www/nms-dashboard/compose.yaml ps
+cat /var/lib/nms-dashboard-deploy/current-revision
 ```
 
-Manual deployment check: `sudo systemctl start nms-dashboard-deploy.service`.
+To retry a failed revision, remove only `/var/lib/nms-dashboard-deploy/blocked-revision`, then start `nms-dashboard-deploy.service`. To roll back, stop the timer, restore `previous.env`, and apply it to both backend and dashboard Compose projects using the helper's recorded project paths. Keep the timer stopped until a corrected release is available. Do not prune the previous image before verification.
 
-To retry a failed commit after resolving an infrastructure issue, remove only `/var/lib/nms-dashboard-deploy/blocked-revision`, then start the service. Prefer fixing application issues with a new commit.
+## Initial configuration
 
-To roll back manually, stop the timer, copy `previous.env` to `release.env`, and run:
-
-```bash
-sudo systemctl stop nms-dashboard-deploy.timer
-sudo cp /var/lib/nms-dashboard-deploy/previous.env /var/lib/nms-dashboard-deploy/release.env
-sudo docker compose --project-name nms-dashboard --env-file /var/lib/nms-dashboard-deploy/release.env -f /mnt/data/www/nms-dashboard/compose.yaml up -d --no-build --wait
-```
-
-Leave the timer stopped until a corrected release is available. Do not prune the previous release image before completing validation.
-
-## Public API gateway
-
-The frontend is built with `VITE_NMS_API_ENABLED=true` and `VITE_NMS_API_BASE=/nms-api`. The container verifies the public HTTPS Origin and rejects cross-site requests before translating Host/Origin to the backend's existing loopback contract. Basic Authorization is removed; users authenticate through NMS sessions. Session cookies receive Secure, HttpOnly and SameSite=Strict flags at the gateway. Existing dashboard accounts remain valid; their passwords are not in this repository.
-
-## Backend releases
-
-Releases now contain both `nms-dashboard:<commit>` and `nms-backend:<commit>`. The manifest includes `backend: true`. `deploy/backend.compose.yaml` overrides only the existing backend image; the original Compose project, credentials and data paths remain in use. Keep `NMS_BACKEND_IMAGE` in both current and rollback environment files. Stop the timer before manual rollback and restore both images with their respective Compose files. See the device stability report for enrollment and DHCP behavior.
+Create the backend `.env` on the VM with unique `DASHBOARD_PASSWORD`, `DASHBOARD_ADMIN_PASSWORD`, and `NMS_CREDENTIALS_KEY` values; do not reuse SSH credentials. Enable `DASHBOARD_ENABLED=true` and `DASHBOARD_ADMIN_ONLY=true`. Leave device/API credentials empty until individually configured in the authenticated dashboard. Install and verify the outbound tunnel before enabling the release timer, then verify the HTTPS health page, deployment revision, login, authenticated session, CSRF/origin rejection and logout.

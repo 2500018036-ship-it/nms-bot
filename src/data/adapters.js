@@ -22,6 +22,7 @@ export function adaptStatus(payload, now = Date.now() / 1000) {
     const total = finite(resource['total-memory']); const free = finite(resource['free-memory'])
     return {
       id: text(row.target, `collector-${index}`), method: text(row.method), sampled,
+      name: text(row.display_name, ''), host: text(row.host, ''), deviceType: text(row.device_type, ''),
       status: stale ? 'UNKNOWN' : statusOf(row.status), reportedStatus: statusOf(row.status), stale, staleAfter:staleWindow,
       cpu: percentage(row.cpu_percent ?? resource['cpu-load']),
       memory: percentage(row.memory_percent ?? (total > 0 && free !== null ? (1 - free / total) * 100 : null)),
@@ -46,7 +47,7 @@ export function adaptStatus(payload, now = Date.now() / 1000) {
   }
   const alerts = list(payload.alerts).filter(record).filter((a) => a.active === true).map((a, i) => {
     const detail = record(a.pending) && Object.keys(a.pending).length ? a.pending : record(a.last_event) ? a.last_event : {}
-    return { key: text(a.key, `alert-${i}`), title: text(detail.title, text(a.key)), severity: ['WARNING', 'CRITICAL', 'INFO'].includes(detail.severity) ? detail.severity : 'UNKNOWN', since: epoch(a.first_seen ?? detail.first_seen), device: text(detail.device, 'Collector') }
+    return { key: text(a.key, `alert-${i}`), title: text(detail.title, text(a.key)), severity: ['WARNING', 'CRITICAL', 'INFO'].includes(detail.severity) ? detail.severity : 'UNKNOWN', since: epoch(a.first_seen ?? detail.first_seen), device: text(detail.device, 'Perangkat') }
   })
   return { checks, interfaces, containers, alerts, interval, serverTime: epoch(payload.server_time), receivedAt: now, core: adaptCore(payload, checks) }
 }
@@ -54,7 +55,7 @@ export function adaptEvents(payload) {
   if (!record(payload) || !Array.isArray(payload.events)) throw new ApiError('invalid_response')
   return list(payload.events).filter(record).map((e, i) => ({
     id: `${text(e.key, 'event')}-${e.time}-${i}`, key: text(e.key), time: epoch(e.time), kind: text(e.kind),
-    title: text(e.detail?.title, text(e.key)), device: text(e.detail?.device, 'Collector'),
+    title: text(e.detail?.title, text(e.key)), device: text(e.detail?.device, 'Perangkat'),
     severity: ['WARNING', 'CRITICAL', 'INFO'].includes(e.detail?.severity) ? e.detail.severity : 'UNKNOWN',
   }))
 }

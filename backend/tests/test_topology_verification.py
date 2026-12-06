@@ -34,6 +34,12 @@ class TopologyVerificationTests(unittest.TestCase):
             self.samples['mikrotik_neighbors']['data']['/ip/neighbor'][0]['discovered-by']=protocol
             self.assertFalse(self.check()['links'][0]['animate'])
         self.samples.pop('mikrotik_neighbors');self.assertFalse(self.check()['valid'])
+    def test_two_up_nodes_without_verified_path_are_not_valid(self):
+        self.graph['links'] = []
+        result = self.check()
+        self.assertTrue(all(node['ready'] for node in result['nodes']))
+        self.assertFalse(result['connected'])
+        self.assertFalse(result['valid'])
     def test_stale_future_disabled_and_port_down_block_animation(self):
         original=copy.deepcopy(self.samples)
         for key,patch in [('mikrotik_neighbors',dict(sample_epoch=800)),('peer',dict(status='DOWN')),('peer',dict(sample_epoch=1050)),('mikrotik_interfaces',dict(stale=True))]:

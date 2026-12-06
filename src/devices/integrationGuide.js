@@ -5,7 +5,7 @@ export const standardMethods = [
   {id:'tcp',label:'TCP',detail:'Ketersediaan satu port. Tidak membaca resource perangkat.'},
   {id:'http',label:'HTTP / HTTPS',detail:'Health check aplikasi; status HTTP dan waktu respons dengan verifikasi TLS.'},
   {id:'dns',label:'DNS',detail:'Jawaban query DNS UDP dengan fallback TCP dan waktu respons.'},
-  {id:'',label:'Inventaris saja',detail:'Catat identitas dan URL GUI tanpa menjalankan collector.'},
+  {id:'',label:'Inventaris saja',detail:'Catat identitas dan URL GUI tanpa menjalankan monitoring.'},
 ]
 
 export function integrationGuide(device,poller='alamat server poller NMS') {
@@ -33,9 +33,9 @@ export function integrationGuide(device,poller='alamat server poller NMS') {
   const guides={
     icmp:['Izinkan ICMP echo dari IP poller menuju IP manajemen. Tidak ada username/password atau port TCP/UDP.','Data hanya reachability, latency dan packet loss; CPU, RAM, interface dan bandwidth memerlukan SNMP atau SSH yang sesuai.'],
     tcp:[`Tentukan port layanan TCP ${device.monitor_port||'yang aktif'} dan izinkan koneksi dari poller.`,`Port terbuka hanya membuktikan koneksi TCP, bukan autentikasi atau kesehatan aplikasi.`],
-    http:['Masukkan URL health HTTP/HTTPS pada host yang diizinkan. HTTPS memerlukan sertifikat yang dipercaya server NMS.','Collector health tidak login atau membaca resource OS. GUI terautentikasi dibuka melalui Portal Access dengan akun perangkat.'],
+    http:['Masukkan URL health HTTP/HTTPS pada host yang diizinkan. HTTPS memerlukan sertifikat yang dipercaya server NMS.','Pemeriksaan health tidak login atau membaca resource OS. GUI terautentikasi dibuka melalui Portal Access dengan akun perangkat.'],
     dns:[`Masukkan IP resolver, UDP/TCP ${device.monitor_port||53} dan nama domain untuk query. Izinkan resolver menjawab query dari poller.`,`Jawaban DNS dan waktu respons tidak menunjukkan CPU/RAM host DNS.`],
-    '':['Simpan nama, alamat, vendor, model, firmware dan URL GUI jika diperlukan.','Tidak ada collector atau status UP yang dibuat hanya karena perangkat tercatat.'],
+    '':['Simpan nama, alamat, vendor, model, firmware dan URL GUI jika diperlukan.','Tidak ada status UP yang dibuat hanya karena perangkat tercatat.'],
   }
   const [step,limit]=guides[device.monitor_method]||['Integrasi API lama dipertahankan sebagai adapter opsional.','Penambahan API baru memerlukan alasan metrik yang tidak tersedia melalui protokol standar dan persetujuan administrator.']
   return {...common,steps:[step,'Simpan lalu uji dari server NMS. Periksa waktu sampel dan pesan kesalahan sebelum mengandalkan hasil.'],limits:[limit]}

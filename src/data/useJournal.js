@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { client } from './monitoringContext'
 import { adaptIncident, adaptJournal, journalParams } from './journalModel'
 
-export function useJournal(kind) {
-  const [filters, setFilters] = useState({ page: 1, pageSize: 25, q: '', severity: 'all', device: '', period: kind === 'logs' ? '24h' : 'all', start: '', end: '', category: 'all', source: 'all', status: 'ACTIVE' })
+export function useJournal(kind, initial = {}) {
+  const [filters, setFilters] = useState({ page: 1, pageSize: 25, q: '', severity: 'all', device: '', period: kind === 'logs' ? '24h' : 'all', start: '', end: '', category: 'all', source: 'all', scope: 'all', status: 'ACTIVE', ...initial })
   const [anchor, setAnchor] = useState(() => Date.now() / 1000)
   const [paused, setPaused] = useState(false)
   const [result, setResult] = useState({ key: '', data: null, error: null })

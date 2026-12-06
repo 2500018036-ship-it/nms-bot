@@ -1,0 +1,10 @@
+[Unit]
+Description=THEAZ read-only Proxmox server telemetry
+
+[Service]
+Type=oneshot
+RuntimeDirectory=theaz-server
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/local/sbin/theaz-server-sample
+TimeoutStartSec=55
+UMask=0077

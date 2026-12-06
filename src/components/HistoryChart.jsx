@@ -22,11 +22,11 @@ export function HistoryChart({ points, metrics = defaultMetrics, kind = 'resourc
       if (disposed || !host.current) return
       chart = new ApexCharts(host.current, {
         chart: { type: 'area', height: 320, background: 'transparent', fontFamily: 'Inter Variable, sans-serif', foreColor: axisInk(), toolbar: { show: false }, animations: { enabled: false } },
-        series: metrics.map((metric) => ({ name: { cpu: 'CPU', memory: 'RAM', rx: 'RX', tx: 'TX' }[metric], data: points.map((p) => ({ x: p.time * 1000, y: p[metric] })) })),
+        series: metrics.map((metric) => ({ name: { cpu: 'CPU', memory: 'RAM', swap: 'Swap', temperature: 'Temperatur CPU', rx: 'RX', tx: 'TX' }[metric], data: points.map((p) => ({ x: p.time * 1000, y: p[metric] })) })),
         colors: categorical(metrics.length), stroke: { curve: 'straight', width: 2 }, fill: { type: 'solid', opacity: 0.07 }, theme: { mode: theme },
         grid: { borderColor: gridLine(), strokeDashArray: 4 }, dataLabels: { enabled: false },
         xaxis: { type: 'datetime', labels: { datetimeUTC: false, formatter: (value, timestamp) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }).format(timestamp || Number(value)) }, axisBorder: { show: false }, axisTicks: { show: false } },
-        yaxis: { min: 0, ...(kind === 'resource' ? { max: 100 } : {}), labels: { formatter: (v) => kind === 'traffic' ? formatBps(v) : `${v.toFixed(0)}%` } },
+        yaxis: { min: 0, ...(kind === 'resource' ? { max: 100 } : {}), labels: { formatter: (v) => kind === 'traffic' ? formatBps(v) : `${v.toFixed(0)}${kind === 'temperature' ? ' °C' : '%'}` } },
         tooltip: { x: { formatter: (v) => new Date(v).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) + ' WIB' } },
         legend: { position: 'top', horizontalAlign: 'left' }, noData: { text: 'Belum ada sampel valid' },
       })

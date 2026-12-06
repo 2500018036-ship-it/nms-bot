@@ -27,6 +27,7 @@ class Platform:
                 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,ts REAL NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,resource TEXT NOT NULL,detail TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS accounts(username TEXT PRIMARY KEY,name TEXT NOT NULL,role TEXT NOT NULL,enabled INTEGER NOT NULL,salt TEXT NOT NULL,hash TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1);
                 CREATE TABLE IF NOT EXISTS annotations(incident TEXT PRIMARY KEY,actor TEXT NOT NULL,at REAL NOT NULL,note TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS hidden_incidents(incident TEXT PRIMARY KEY,actor TEXT NOT NULL,at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS platform_metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS inventory_sources(host TEXT PRIMARY KEY,inventory_id TEXT NOT NULL,primary_target TEXT NOT NULL,targets TEXT NOT NULL);''')
             db.execute('''CREATE TABLE IF NOT EXISTS platform_requests(actor TEXT NOT NULL,request_key TEXT NOT NULL,
@@ -339,6 +340,19 @@ class Platform:
     def annotations(self):
         with self.db() as db:rows=db.execute('SELECT incident,actor,at,note FROM annotations ORDER BY at DESC LIMIT 1000').fetchall()
         return {r[0]:dict(actor=r[1],at=r[2],note=r[3]) for r in rows}
+
+    def hidden_incidents(self):
+        with self.db() as db:rows=db.execute('SELECT incident FROM hidden_incidents').fetchall()
+        return [row[0] for row in rows]
+
+    def hide_incident(self,incident,actor):
+        with self.db() as db:
+            if db.execute('SELECT 1 FROM hidden_incidents WHERE incident=?',(incident,)).fetchone():
+                raise Missing()
+            db.execute('INSERT INTO hidden_incidents VALUES(?,?,?)',(incident,actor,time.time()))
+            self.audit(db,actor,'incident.delete_from_nms',incident,
+                'Catatan insiden disembunyikan; data pemeriksaan, log monitoring, dan notifikasi tidak dihapus.')
+        return {'ok':True,'id':incident,'hidden':True}
 
     def export_config(self):
         return {'schema_version':1,'settings':self.get_settings()['value'],'collections':{c:self.list(c) for c in models.COLLECTIONS},'scope':'NMS configuration only; no users, credentials or monitoring history'}

@@ -11,6 +11,8 @@ import sqlite3
 import threading
 import time
 from app.dashboard import models
+from app.dashboard.fan_control import FanControl
+from app.dashboard.network_discovery import NetworkDiscovery
 from app.dashboard.platform import Platform,Forbidden,Missing
 from app.dashboard.credentials import CredentialVault,CredentialVaultUnavailable
 from app.monitoring.service_probe import probe
@@ -20,7 +22,9 @@ class PlatformAPI:
     def __init__(self, owner, monitor=None, agent=None, loop=None):
         self.owner,self.monitor,self.agent,self.loop=owner,monitor,agent,loop
         self.store=Platform(owner.settings.data_dir,owner.settings)
+        self.fan_control=FanControl(self.store)
         self.credentials=CredentialVault(self.store)
+        self.network_discovery=NetworkDiscovery(self.store,self.credentials)
         self.device_backups=getattr(monitor,'device_backups',None)
         self.jobs={};self.job_lock=threading.Lock();self.questions=deque();self.probes=deque()
         from app.dashboard.assistant_history import AssistantHistory
@@ -35,6 +39,18 @@ class PlatformAPI:
         return session['user']['username']
 
     def get(self,path,query,session):
+        if path=='/api/platform/server-monitoring':
+            from app.dashboard.permissions import require
+            from app.monitoring.server_health import dashboard
+            require(session,'monitor.read')
+            if query:raise ValueError('invalid_query')
+            return dashboard(self.store.path.parent)
+        if path=='/api/platform/network-discovery':
+            if query:raise ValueError('invalid_query')
+            return self.network_discovery.public(session)
+        if path=='/api/platform/fan-control':
+            if query:raise ValueError('invalid_query')
+            return self.fan_control.get(session)
         if path=='/api/platform/reset-plan':
             from app.dashboard.permissions import require
             require(session,'config.manage')
@@ -74,7 +90,7 @@ class PlatformAPI:
             if query:raise ValueError('invalid_query')
             from app.dashboard.permissions import permissions
             import os
-            return {'permissions':sorted(permissions(session)), 'poller_address':os.getenv('NMS_POLLER_ADDRESS','192.168.20.195'),
+            return {'permissions':sorted(permissions(session)), 'poller_address':os.getenv('NMS_POLLER_ADDRESS','192.168.20.194'),
                 'optional_methods':[{'id':method,'label':label,'host':host,'detail':'API opsional disetujui untuk metrik khusus; kredensial baca-saja tetap diverifikasi.'} for method,label,host in [('routeros','RouterOS API (opsional)',os.getenv('MIKROTIK_HOST','192.168.20.1')),('proxmox','Proxmox API (opsional)',os.getenv('PROXMOX_HOST','192.168.20.200'))] if self.store.optional_api_approved(method,host)],
                 'routeros_sections':[{'id':key,'label':spec.title} for key,spec in __import__('app.monitoring.mikrotik_catalog',fromlist=['SECTIONS']).SECTIONS.items()],
                 'credential_profiles':[{'id':'routeros-default','kind':'routeros','host':os.getenv('MIKROTIK_HOST','192.168.20.1'),'configured':bool(os.getenv('MIKROTIK_USER') and os.getenv('MIKROTIK_PASSWORD'))},
@@ -163,6 +179,21 @@ class PlatformAPI:
         return items
 
     def post(self,path,body,session):
+        if path=='/api/platform/network-discovery/rescan':
+            from app.dashboard.permissions import require
+            actor=require(session,'inventory.manage')
+            if body:raise ValueError('invalid_fields')
+            started=self.network_discovery.launch()
+            if started:self.store.log(actor,'discovery.rescan','network')
+            return {'started':started}
+        candidate=re.fullmatch(r'/api/platform/network-discovery/([a-f0-9]{24})/approve',path)
+        if candidate:
+            if body:raise ValueError('invalid_fields')
+            return self.network_discovery.approve(candidate[1],session)
+        if path in {'/api/platform/inventory','/api/platform/inventory/import'}:
+            raise Forbidden()
+        if path=='/api/platform/fan-control':
+            return self.fan_control.post(body,session)
         if path=='/api/platform/optional-api-approval':
             from app.dashboard.permissions import require
             return self.store.approve_optional_api(body,require(session,'config.manage'))
@@ -258,28 +289,26 @@ class PlatformAPI:
             with closing(sqlite3.connect(self.store.path.parent/'nms.sqlite3',timeout=3)) as db:
                 if not db.execute('SELECT 1 FROM incidents WHERE id=?',(identity,)).fetchone():raise Missing()
             return self.store.acknowledge(identity,body['note'],actor)
+        incident_delete=re.fullmatch(r'/api/platform/incidents/(inc_(?:event_[1-9]\d{0,14}|state_[a-f0-9]{20}))/delete',path)
+        if incident_delete:
+            from app.dashboard.permissions import require
+            actor=require(session,'incidents.manage')
+            models.fields(body,('confirmation',),('confirmation',))
+            if body['confirmation'] is not True:raise ValueError('incident_confirmation_required')
+            identity=incident_delete.group(1)
+            with closing(sqlite3.connect(self.store.path.parent/'nms.sqlite3',timeout=3)) as db:
+                if not db.execute('SELECT 1 FROM incidents WHERE id=?',(identity,)).fetchone():raise Missing()
+            return self.store.hide_incident(identity,actor)
         actor=self.permitted(session,('Administrator',))
         if path=='/api/platform/settings':return self.store.save_settings(body,actor)
         if path=='/api/platform/restore':return self.store.restore(body,actor)
         if path=='/api/platform/users':return self.store.save_user(body,actor)
-        if path=='/api/platform/inventory/import':
-            models.fields(body,('devices',),('devices',))
-            if not isinstance(body['devices'],list) or not 1<=len(body['devices'])<=200 or any(not isinstance(v,dict) for v in body['devices']):raise ValueError('invalid_import')
-            # Validate the entire batch before the atomic insert.
-            values=[self.store.validate('inventory',{k:v for k,v in r.items() if k!='id'}) for r in body['devices']]
-            with self.store.db() as db:
-                hosts={r['host'] for r in self.store.list('inventory')}
-                for value in values:
-                    if value['host'] in hosts:raise ValueError('duplicate_host')
-                    hosts.add(value['host'])
-                if len(hosts)>200:raise ValueError('collection_full')
-                now=time.time()
-                for value in values:db.execute('INSERT INTO objects VALUES(?,?,?,?,?,?)',('inventory','inv_'+secrets.token_hex(12),1,json.dumps(value),now,now))
-                self.store.audit(db,actor,'inventory.import','inventory',f'count:{len(values)}')
-            return {'ok':True,'count':len(values)}
         for collection in models.COLLECTIONS:
             base='/api/platform/'+collection
             if path==base:
+                if collection=='topologies' and __import__('os').getenv('NMS_TOPOLOGY_REQUIRE_VERIFIED')=='true':
+                    if not self.post('/api/platform/topology-verify', {'value':body.get('value')}, session)['valid']:
+                        raise ValueError('topology_unverified')
                 if collection=='inventory':self.validate_monitor_categories(body.get('value'))
                 return self.store.save(collection,body,actor)
             if path.startswith(base+'/'):
@@ -287,6 +316,9 @@ class PlatformAPI:
                 identity=parts[0]
                 if not re.fullmatch(r'[a-z0-9_]{1,80}',identity):raise ValueError('invalid_id')
                 if len(parts)==1:
+                    if collection=='topologies' and __import__('os').getenv('NMS_TOPOLOGY_REQUIRE_VERIFIED')=='true':
+                        if not self.post('/api/platform/topology-verify', {'value':body.get('value')}, session)['valid']:
+                            raise ValueError('topology_unverified')
                     if collection=='inventory':self.validate_monitor_categories(body.get('value'),identity)
                     return self.store.save(collection,body,actor,identity)
                 if len(parts)==2 and parts[1]=='delete':

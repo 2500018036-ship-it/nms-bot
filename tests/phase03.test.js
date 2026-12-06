@@ -59,6 +59,7 @@ test('projected null metrics and empty disk arrays do not classify every device 
   const now = Date.now() / 1000
   const payload = { alerts: [], checks: [
     { target: 'dns', status: 'UP', sample_epoch: now, cpu_percent: null, disks: [] },
+    { target: 'inventory_router', status: 'UP', sample_epoch: now, device_type: 'router', cpu_percent: 17, disks: [{ path: 'system disk', used_percent: 20 }] },
     { target: 'debian', status: 'UP', sample_epoch: now, cpu_percent: 12, disks: [] },
   ] }
   const snapshot = adaptStatus(payload, now)

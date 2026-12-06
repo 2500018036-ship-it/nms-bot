@@ -7,10 +7,11 @@ const text = (v, fallback = '—') => typeof v === 'string' && v.trim() ? v.repl
 const rows = (v) => Array.isArray(v) ? v.filter((r) => r && typeof r === 'object').slice(0, 500) : []
 const up = (v) => v === true || v === 'true'
 const powerStatus = (v) => ['running', 'online', 'active'].includes(v) ? 'UP' : ['stopped', 'offline', 'exited'].includes(v) ? 'DOWN' : 'UNKNOWN'
-export const emptyCore = () => ({ devices: [], interfaces: [], traffic: [], hosts: [], guests: [], storage: [], virtualization: null, containers: [], services: [], topology: { nodes: [], links: [] } })
+export const emptyCore = () => ({ devices: [], interfaces: [], traffic: [], hosts: [], guests: [], storage: [], virtualization: null, containers: [], services: [], connectivity: [], topology: { nodes: [], links: [], observations: [], localClientIp: '' } })
 
 export function adaptCore(payload, checks) {
   const out = emptyCore(); const devices = new Map(); const nodes = new Map()
+  out.topology.localClientIp = text(payload.topology_local_client_ip, '')
   for (const row of rows(payload.checks)) {
     const source = checks.find((c) => c.id === row.target)
     if (!source) continue
@@ -22,8 +23,22 @@ export function adaptCore(payload, checks) {
       old.statuses.push(source.status); old.collectors.push(sourceId); devices.set(host, old)
     }
     const base = { sourceId, freshnessId: sourceId, sampled, stale: source.stale, status: source.status }
+    if (good && row.topology_neighbors?.length) out.topology.observations.push({
+      sourceId, host, sampled, stale: false, rows: rows(row.topology_neighbors),
+    })
     const measurement = !source.stale && source.status !== 'UNKNOWN'
-    if (/DNS|HTTP|TCP|ICMP/i.test(source.method)) out.services.push({ ...base, id: sourceId, name: sourceId, method: source.method, host, port: nonnegative(row.port), latency: measurement ? nonnegative(row.latency_ms) : null, packetLoss: measurement ? percent(row.packet_loss_percent) : null, httpCode: nonnegative(row.http_status), query: text(row.query, ''), answers: Array.isArray(row.answers) ? row.answers.filter((a) => typeof a === 'string').slice(0, 8).map((a) => text(a)) : [] })
+    const serverSnmp = ['server', 'hypervisor', 'container-host'].includes(row.device_type) && /^SNMP/i.test(source.method)
+    if (serverSnmp) out.services.push({ ...base, id: sourceId, name: text(row.display_name, host) + ' · SNMP', method: source.method, host, port: nonnegative(row.port), latency: measurement ? nonnegative(row.latency_ms) : null, packetLoss: null, httpCode: null, query: '', answers: [] })
+    if (/DNS|HTTP|TCP|ICMP/i.test(source.method)) out.services.push({ ...base, id: sourceId, name: text(row.display_name, sourceId), method: source.method, host, port: nonnegative(row.port), latency: measurement ? nonnegative(row.latency_ms) : null, latencyBelow: measurement ? nonnegative(row.latency_below_ms) : null, packetLoss: measurement ? percent(row.packet_loss_percent) : null, sent: nonnegative(row.sent), received: nonnegative(row.received), httpCode: nonnegative(row.http_status), query: text(row.query, ''), answers: Array.isArray(row.answers) ? row.answers.filter((a) => typeof a === 'string').slice(0, 8).map((a) => text(a)) : [] })
+    if (row.connectivity) {
+      const echo = row.connectivity
+      out.connectivity.push({ ...base, id: sourceId + ':icmp', name: text(row.display_name, host),
+        host, method: 'ICMP echo', status: source.stale ? 'UNKNOWN' : echo.status,
+        latency: source.stale ? null : nonnegative(echo.latency_ms),
+        latencyBelow: source.stale ? null : nonnegative(echo.latency_below_ms),
+        packetLoss: source.stale ? null : percent(echo.packet_loss_percent),
+        sent: nonnegative(echo.sent), received: nonnegative(echo.received) })
+    }
     if (row.target === 'network_traffic') for (const i of rows(row.interfaces)) out.traffic.push({ ...base, id: `mikrotik_interfaces:${text(i.name)}`, sourceId: 'mikrotik_interfaces', name: text(i.name), rx: good ? nonnegative(i.rx_bps) : null, tx: good ? nonnegative(i.tx_bps) : null, capacity: nonnegative(i.capacity_bps), utilization: good ? percent(i.utilization_percent) : null, interval: nonnegative(i.sample_seconds), duplex: text(i.duplex) })
     const legacyInterfaces = rows(row.data?.['/interface'])
     const genericInterfaces = row.target === 'network_traffic' ? [] : rows(row.interfaces)
@@ -34,7 +49,9 @@ export function adaptCore(payload, checks) {
       out.interfaces.push({ ...base, id, name: text(i.name), type: text(i.type), status: good ? observed : 'UNKNOWN', rxBytes: nonnegative(i['rx-byte'] ?? i.rx_bytes), txBytes: nonnegative(i['tx-byte'] ?? i.tx_bytes), errors: nonnegative(i['rx-error'] ?? i.rx_errors), drops: nonnegative(i['rx-drop'] ?? i.rx_drops), mtu: nonnegative(i.mtu) })
       if (genericInterfaces.includes(i)) out.traffic.push({ ...base, id, name: text(i.name), rx: good ? nonnegative(i.rx_bps) : null, tx: good ? nonnegative(i.tx_bps) : null, capacity: nonnegative(i.capacity_bps), utilization: good ? percent(i.utilization_percent) : null, interval: nonnegative(i.sample_seconds), duplex: text(i.duplex) })
     }
-    if (row.target !== 'docker' && (nonnegative(row.cpu_percent) !== null || rows(row.disks).length > 0 || row.target === 'debian')) out.hosts.push({ ...base, id: sourceId, name: sourceId === 'debian' ? 'Debian Docker server' : sourceId, host, cpu: good ? source.cpu : null, memory: good ? source.memory : null, uptime: nonnegative(row.uptime_seconds), disks: rows(row.disks).map((d) => ({ name: text(d.path), percent: good ? percent(d.used_percent) : null, total: nonnegative(d.total), used: nonnegative(d.used) })) })
+    const serverDevice = ['server', 'hypervisor', 'container-host'].includes(row.device_type)
+    const serverHost = serverSnmp || serverDevice || ['debian', 'server_r710'].includes(row.target)
+    if (row.target !== 'docker' && serverHost) out.hosts.push({ ...base, id: sourceId, name: sourceId === 'debian' ? 'Debian Docker server' : text(row.display_name, sourceId), host, cpu: good ? source.cpu : null, memory: good ? source.memory : null, uptime: good ? nonnegative(row.uptime_seconds) : null, disks: rows(row.disks).map((d) => ({ name: text(d.path), percent: good ? percent(d.used_percent) : null, total: nonnegative(d.total), used: nonnegative(d.used) })) })
     if (row.target === 'proxmox_resources') {
       out.virtualization = { ...base, version: text(row.version?.version), readonlyVerified: row.readonly_verified === true, tasks: rows(row.tasks) }
       for (const disk of rows(row.storage)) out.storage.push({ ...base, id: text(disk.id), name: text(disk.storage), node: text(disk.node), state: text(disk.status), status: good ? ['available','active'].includes(disk.status) ? 'UP' : 'UNKNOWN' : 'UNKNOWN', percent: good ? ratio(disk.disk,disk.maxdisk) : null, used: good ? nonnegative(disk.disk) : null, total: good ? nonnegative(disk.maxdisk) : null })
@@ -67,9 +84,9 @@ export function appendTrafficHistory(history, traffic) {
 export function ageCore(core, checks) {
   if (!core) return emptyCore()
   const stale = new Set(checks.filter((c) => c.stale).map((c) => c.id))
-  const mark = (r) => stale.has(r.freshnessId || r.sourceId) ? { ...r, stale: true, status: 'UNKNOWN', rx: null, tx: null, utilization: null, cpu: null, memory: null, memoryBytes: null, netIn: null, netOut: null, uptime: null, latency: null, packetLoss: null, disk: null, disks: r.disks?.map((d) => ({ ...d, percent: null })) } : r
+  const mark = (r) => stale.has(r.freshnessId || r.sourceId) ? { ...r, stale: true, status: 'UNKNOWN', rx: null, tx: null, utilization: null, cpu: null, memory: null, memoryBytes: null, netIn: null, netOut: null, uptime: null, latency: null, latencyBelow: null, packetLoss: null, disk: null, disks: r.disks?.map((d) => ({ ...d, percent: null })) } : r
   return { ...core, interfaces: core.interfaces.map(mark), traffic: core.traffic.map(mark), hosts: core.hosts.map(mark), guests: core.guests.map(mark), containers: core.containers.map(mark), services: core.services.map(mark), devices: core.devices.map((d) => d.collectors.some((id) => stale.has(id)) ? { ...d, status: 'UNKNOWN' } : d),
-    storage: (core.storage || []).map((r) => stale.has(r.sourceId) ? { ...r, status: 'UNKNOWN', stale: true, percent: null, used: null } : r), virtualization: core.virtualization ? mark(core.virtualization) : null,
-    topology: { nodes: core.topology.nodes.map((n) => stale.has(n.id) ? { ...n, status: 'UNKNOWN' } : n), links: core.topology.links.map((l) => stale.has(l.source) ? { ...l, stale: true } : l) },
+    connectivity: (core.connectivity || []).map(mark), storage: (core.storage || []).map((r) => stale.has(r.sourceId) ? { ...r, status: 'UNKNOWN', stale: true, percent: null, used: null } : r), virtualization: core.virtualization ? mark(core.virtualization) : null,
+    topology: { ...core.topology, nodes: core.topology.nodes.map((n) => stale.has(n.id) ? { ...n, status: 'UNKNOWN' } : n), links: core.topology.links.map((l) => stale.has(l.source) ? { ...l, stale: true } : l), observations: (core.topology.observations || []).filter((row) => !stale.has(row.sourceId)) },
   }
 }

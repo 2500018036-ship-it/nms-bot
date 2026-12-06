@@ -103,8 +103,15 @@ class Monitoring:
                 raise
             from app.dashboard.discovery import read
             discover=discovery or not read(self.platform,item)
-            value=await self.icmp_device(target,item) if item.get('monitor_method')=='icmp' else await collect(item,self.platform.get_settings()['value']['allowed_hosts'],credentials,previous[0] if previous else None,discovery=discover)
-            return {**value,'configuration_hash':hashlib.sha256(json.dumps(item,sort_keys=True).encode()).hexdigest()}
+            allowed_hosts = self.platform.get_settings()['value']['allowed_hosts']
+            if method == 'snmp' and item['host'] in allowed_hosts:
+                value, connectivity = await asyncio.gather(
+                    collect(item, allowed_hosts, credentials, previous[0] if previous else None, discovery=discover),
+                    icmp.measure(target, item['host']))
+                value['connectivity'] = connectivity
+            else:
+                value=await self.icmp_device(target,item) if method=='icmp' else await collect(item,allowed_hosts,credentials,previous[0] if previous else None,discovery=discover)
+            return {**value,'device_type':item['type'],'configuration_hash':hashlib.sha256(json.dumps(item,sort_keys=True).encode()).hexdigest()}
         if target.startswith('service_'):
             service=self.platform.get('integrations',target.removeprefix('service_'))
             if not service or not service['enabled'] or not service['monitor_enabled']:return result(target,'allowlist',error='target_not_allowed')
@@ -162,7 +169,7 @@ class Monitoring:
     async def icmp_device(self,target,item):
         if item['host'] not in self.platform.get_settings()['value']['allowed_hosts']:
             return result(target,'inventory',error='host_not_allowed',host=item['host'])
-        value=await icmp.probe(target,item['host'])
+        value=await (icmp.probe if item.get('follow_dhcp') else icmp.measure)(target,item['host'])
         if value['status']=='DOWN' and item.get('follow_dhcp'):
             from app.dashboard.device_registry import dhcp_address,move
             lease=await self.router.collect('dhcp_leases',limit=100)
@@ -300,7 +307,7 @@ class Monitoring:
         registry.add(Tool('get_incidents','Ambil riwayat perubahan, gangguan dan recovery untuk menjelaskan notifikasi/gangguan berdasarkan bukti. Tidak membutuhkan perubahan jaringan.',
             {'type':'object','properties':{'component':{'type':'string','enum':['all','mikrotik','wireguard','cisco','docker','debian','proxmox','devices']},
                 'limit':{'type':'integer','minimum':1,'maximum':30}},'additionalProperties':False},get_incidents))
-        legacy={'mikrotik':('192.168.20.1',8291),'technitium_dns':('192.168.20.199',53),'proxmox':('192.168.20.200',8006),'debian_ssh':('192.168.20.195',22),'web_http':('192.168.20.195',80),'web_https':('192.168.20.195',443)}
+        legacy={'mikrotik':('192.168.20.1',8291),'technitium_dns':('192.168.20.199',53),'proxmox':('192.168.20.200',8006),'debian_ssh':('192.168.20.194',22),'web_http':('192.168.20.194',80),'web_https':('192.168.20.194',443)}
         async def check_tcp_endpoint(target):
             if self.platform.inventory_authoritative():return result(target,'inventory',error='target_not_allowed')
             return await tcp.probe(target,*legacy[target])

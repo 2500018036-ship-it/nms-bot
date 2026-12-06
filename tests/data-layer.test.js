@@ -106,7 +106,8 @@ test('development gateway disallows administrative methods and endpoints', () =>
   assert.equal(isReadOnlyRequest('POST', '/nms-api/api/status', '/nms-api'), false)
   assert.equal(isReadOnlyRequest('GET', '/nms-api/api/exec', '/nms-api'), false)
 })
-test('all 16 modules have unique routes and can be found by title', () => {
-  assert.equal(modules.length, 16); assert.equal(new Set(modules.map((m) => m.path)).size, 16)
+test('all 18 modules have unique routes and can be found by title', () => {
+  assert.equal(modules.length, 18); assert.equal(new Set(modules.map((m) => m.path)).size, 18)
+  assert.ok(searchModules('Server Fan Control').some((module) => module.path === '/fan-control'))
   for (const module of modules) assert.ok(searchModules(module.title).some((m) => m.id === module.id))
 })

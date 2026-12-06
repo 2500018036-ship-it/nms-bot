@@ -78,11 +78,13 @@ async def verify(store,item):
             ips=[safe_ip(a[4][0]) for a in answers]
             if not ips:raise ValueError('dns_empty')
             connect_ip=safe_ip(pins.get('connect_ip') or ips[0])
-            context=ssl.create_default_context(cafile=os.getenv('PROXMOX_CA_FILE') if u.hostname==os.getenv('PROXMOX_HOST') else None) if u.scheme=='https' else None
+            proxmox = u.hostname == os.getenv('PROXMOX_HOST')
+            context=ssl.create_default_context(cafile=os.getenv('PROXMOX_CA_FILE') if proxmox else None) if u.scheme=='https' else None
             # A root-reviewed certificate pin is an explicit trust decision, never a user checkbox bypass.
             if context and pins.get('tls_spki'):
                 context.check_hostname=False;context.verify_mode=ssl.CERT_NONE
-            reader,writer=await asyncio.open_connection(connect_ip,port,ssl=context,server_hostname=u.hostname if context else None,limit=16384)
+            tls_name = os.getenv('PROXMOX_TLS_SERVER_NAME', u.hostname) if proxmox else u.hostname
+            reader,writer=await asyncio.open_connection(connect_ip,port,ssl=context,server_hostname=tls_name if context else None,limit=16384)
             if context and pins.get('tls_spki'):
                 import base64,hashlib
                 from cryptography import x509

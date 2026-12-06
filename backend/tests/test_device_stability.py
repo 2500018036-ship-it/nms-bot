@@ -164,14 +164,13 @@ class EnrollmentAPITests(unittest.TestCase):
             api.post('/api/platform/inventory', {'value': device(), 'authorize_host': True}, session)
         self.assertEqual(api.store.get_settings(), before)
 
-    def test_admin_gets_specific_validation_and_can_register_new_host(self):
+    def test_admin_cannot_manually_register_new_host(self):
         self.server.platform.store.bootstrap('admin-only-' + 'A' * 30)
         status, _, headers = self.request('/api/auth/login', 'POST', {'username': 'admin', 'password': 'admin-only-' + 'A' * 30})
         self.assertEqual(status, 200)
         self.cookie = headers['Set-Cookie'].split(';')[0]
-        status, body, _ = self.request('/api/platform/inventory', 'POST', {'value': device()})
-        self.assertEqual((status, body['code']), (400, 'host_not_allowed'))
-        self.assertEqual(self.request('/api/platform/inventory', 'POST', {'value': device(), 'authorize_host': True})[0], 200)
+        self.assertEqual(self.request('/api/platform/inventory', 'POST', {'value': device()})[0], 403)
+        self.assertEqual(self.request('/api/platform/inventory', 'POST', {'value': device(), 'authorize_host': True})[0], 403)
 
     def test_reachable_host_is_not_unknown_when_resource_collector_times_out(self):
         now = time.time()

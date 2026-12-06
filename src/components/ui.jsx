@@ -1,14 +1,16 @@
 import { displayPreferences } from '../data/displayPreferences'
+import { monitoringTargetName } from '../data/monitoringLabels'
 import { Link } from 'react-router'
 export function Icon({ name, className = '' }) { return <i className={`bi bi-${name} ${className}`} aria-hidden="true" /> }
+const statusLabels = { UP:'Berfungsi', DOWN:'Tidak merespons', DEGRADED:'Perlu diperiksa', UNKNOWN:'Belum diketahui', CRITICAL:'Kritis', WARNING:'Perlu perhatian', INFO:'Informasi', ACTIVE:'Aktif', RECOVERED:'Pulih', RETIRED:'Dihentikan', ready:'Siap', connected:'Tersambung', disconnected:'Terputus', Normal:'Normal', Warning:'Perlu perhatian', Critical:'Kritis', normal:'Normal', warning:'Perlu perhatian', critical:'Kritis', unknown:'Belum diketahui', error:'Gangguan', N_A:'Tidak tersedia', 'N/A':'Tidak tersedia' }
 export function Badge({ status = 'UNKNOWN', children }) {
-  const tone = ['UP', 'connected'].includes(status) ? 'success' : ['DOWN', 'CRITICAL'].includes(status) ? 'danger' : ['WARNING', 'DEGRADED'].includes(status) ? 'warning' : status === 'ready' ? 'primary' : 'secondary'
-  return <span className={`badge bg-${tone}-subtle text-${tone}-emphasis border border-${tone}-subtle`}>{children || status}</span>
+  const tone = ['UP', 'connected', 'Normal', 'normal', 'ok'].includes(status) ? 'success' : ['DOWN', 'CRITICAL', 'Critical', 'critical', 'error'].includes(status) ? 'danger' : ['WARNING', 'DEGRADED', 'Warning', 'warning'].includes(status) ? 'warning' : status === 'ready' ? 'primary' : 'secondary'
+  return <span className={`badge bg-${tone}-subtle text-${tone}-emphasis border border-${tone}-subtle`}>{children || statusLabels[status] || status}</span>
 }
 export function Panel({ title, subtitle, action, children, className = '', footer, bodyClassName = '' }) {
   return <section className={`card mb-4 ${className}`}><div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 className="h5 card-title mb-0">{title}</h2>{subtitle && <small className="text-muted fw-normal">{subtitle}</small>}</div>{action}</div><div className={`card-body ${bodyClassName}`}>{children}</div>{footer && <div className="card-footer small text-muted">{footer}</div>}</section>
 }
-export function EmptyState({ icon = 'database', title = 'Menunggu data monitoring', description = 'Hubungkan API untuk menampilkan data aktual dari collector.', compact = false, action = true }) {
+export function EmptyState({ icon = 'database', title = 'Menunggu data monitoring', description = 'Hubungkan API untuk menampilkan data monitoring aktual.', compact = false, action = true }) {
   return <div className={`text-center text-muted ${compact ? 'py-4' : 'py-5'}`}><Icon name={icon} className="fs-2 d-inline-block mb-3" /><h3 className="h6 text-body-secondary">{title}</h3><p className="mb-3 small mx-auto" style={{ maxWidth: 440 }}>{description}</p>{action && <Link className="btn btn-sm btn-outline-primary" to="/integrations">Lihat integrasi <Icon name="arrow-right" className="ms-2" /></Link>}</div>
 }
 export function MetricCard({ label, value = '—', unit, icon, note = 'Belum ada data', tone, columnClass = 'col-sm-6 col-xl-3' }) {
@@ -27,10 +29,10 @@ export function formatTime(epoch, short = false) {
 }
 export function percentage(value) { return typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(1)}%` : '—' }
 export function CollectorTable({ rows = [], query = '', compact = false }) {
-  const filtered = rows.filter((r) => `${r.id} ${r.method} ${r.status}`.toLowerCase().includes(query.toLowerCase()))
-  if (!rows.length) return <EmptyState compact={compact} icon="router" title="Belum ada snapshot collector" description="Daftar dan status collector akan muncul dari API monitoring." />
+  const filtered = rows.filter((r) => `${monitoringTargetName(r)} ${r.host || ''} ${r.method} ${r.status}`.toLowerCase().includes(query.toLowerCase()))
+  if (!rows.length) return <EmptyState compact={compact} icon="router" title="Belum ada hasil monitoring" description="Daftar dan status pemeriksaan akan muncul dari API monitoring." />
   if (!filtered.length) return <EmptyState compact title="Tidak ada hasil" description="Coba kata kunci atau filter lain." action={false} icon="search" />
-  return <div className="table-responsive"><table className="table table-hover align-middle mb-0 nms-table"><thead><tr><th>Collector / target</th><th>Status</th><th>Metode</th><th>Pemeriksaan terakhir</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.id}><td className="nms-word-break"><div className="fw-medium">{row.id}</div><small className="text-muted">{row.stale ? 'Sampel kedaluwarsa / belum tersedia' : row.error || 'Snapshot monitoring'}</small></td><td><Badge status={row.status} /></td><td className="text-muted">{row.method}</td><td className="text-muted tabular-nums">{formatTime(row.sampled)}</td></tr>)}</tbody></table></div>
+  return <div className="table-responsive"><table className="table table-hover align-middle mb-0 nms-table"><thead><tr><th>Target monitoring</th><th>Status</th><th>Metode</th><th>Pemeriksaan terakhir</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.id}><td className="nms-word-break"><div className="fw-medium">{monitoringTargetName(row)}</div><small className="text-muted">{row.host || (row.stale ? 'Sampel kedaluwarsa / belum tersedia' : row.error || 'Monitoring aktif')}</small></td><td><Badge status={row.status} /></td><td className="text-muted">{row.method}</td><td className="text-muted tabular-nums">{formatTime(row.sampled)}</td></tr>)}</tbody></table></div>
 }
 export function EventList({ events = [], unavailable = false }) {
   if (unavailable) return <EmptyState compact icon="clock-history" title="Riwayat belum dapat dibaca" description="Endpoint kejadian belum terhubung atau tidak dapat diakses." />

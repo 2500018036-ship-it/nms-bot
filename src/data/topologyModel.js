@@ -5,7 +5,7 @@ export function portObservation(edge,nodes,interfaces,inventoryTargets={}) {
     const found=interfaces.find((i)=>i.sourceId==='mikrotik_interfaces'&&i.name===port)
     if(found&&!found.stale&&['UP','DOWN','DISABLED'].includes(found.status))return {status:found.status,scope:`Status port ${node.name} / ${port}; bukan verifikasi relasi fisik atau konektivitas end-to-end`}
   }
-  return {status:'UNKNOWN',scope:'Relasi manual; port belum terverifikasi collector'}
+  return {status:'UNKNOWN',scope:'Relasi manual; port belum terverifikasi monitoring'}
 }
 
 const serviceKinds = new Set(['service', 'application', 'proxy', 'vm', 'lxc', 'docker'])

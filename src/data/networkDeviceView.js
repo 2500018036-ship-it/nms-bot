@@ -6,5 +6,5 @@ export function networkDeviceView(core, inventory, observed, selectedId, targets
   const device=devices.find(d=>d.id===selectedId)||devices[0]
   const belongs=row=>!!device&&device.sources.includes(row.sourceId || row.id)
   const label=row=>({...row,sourceName:device?.name||'Perangkat belum dipilih'})
-  return {devices,device,interfaces:core.interfaces.filter(belongs).map(label),traffic:core.traffic.filter(belongs).map(label),services:core.services.filter(belongs),sources:device?.sources||[]}
+  return {devices,device,interfaces:core.interfaces.filter(belongs).map(label),traffic:core.traffic.filter(belongs).map(label),services:[...(core.connectivity || []),...core.services].filter(belongs),sources:device?.sources||[]}
 }

@@ -18,6 +18,6 @@ export function serverInventory(platform,observed,snapshot) {
       return candidates().filter((c)=>(ip(c.device.host)>>>shift)===(ip(host)>>>shift))
     },
     approve:async(ids)=>{const devices=candidates().filter((c)=>ids.includes(c.id)&&!c.approved).map((c)=>inventoryValue(c.device));await platform.mutate('inventory/import',{devices});return devices.length},
-    testConnection:async(id)=>{const d=item(id);const observedDevice=observed.find((o)=>o.host===d?.host);const checks=snapshot.checks.filter((c)=>observedDevice?.collectors.includes(c.id));return {message:checks.length?checks.map((c)=>`${c.id}: ${c.status}${c.stale?' (kedaluwarsa)':''}`).join(' · ')+' — snapshot collector bersama, tanpa probe baru.':'UNKNOWN — belum ada collector yang terhubung untuk alamat ini. Simpan metadata tidak otomatis mengaktifkan SNMP/API.'}},
+    testConnection:async(id)=>{const d=item(id);const observedDevice=observed.find((o)=>o.host===d?.host);const checks=snapshot.checks.filter((c)=>observedDevice?.collectors.includes(c.id));return {message:checks.length?checks.map((c)=>`${c.method}: ${c.status}${c.stale?' (kedaluwarsa)':''}`).join(' · ')+' — snapshot monitoring bersama, tanpa probe baru.':'UNKNOWN — belum ada monitoring yang terhubung untuk alamat ini. Simpan metadata tidak otomatis mengaktifkan SNMP/API.'}},
   }
 }

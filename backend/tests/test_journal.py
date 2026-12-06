@@ -90,9 +90,19 @@ class IncidentTests(unittest.TestCase):
         self.assertFalse(next(s for s in first['sources'] if s['id']=='syslog')['available'])
         self.assertEqual(self.journal.logs({'q':["' OR 1=1 --"]})['total'],0)
         self.assertEqual(self.journal.logs({'to':['1'],'from':['0']})['total'],0)
+    def test_logs_are_separated_between_network_devices_and_servers(self):
+        self.db.save({'target':'mikrotik_system','status':'UP','method':'SNMP','host':'192.168.10.1'})
+        self.db.save({'target':'server_r710','status':'UP','method':'SNMPv3','host':'192.168.20.20'})
+        self.db.event('network:link:ether1','ALERT',{'kind':'ALERT','key':'network:link:ether1','time':time.time(),'value':{}})
+        self.db.event('server_r710:smart_sda','ALERT',{'kind':'ALERT','key':'server_r710:smart_sda','time':time.time(),'value':{}})
+        network=self.journal.logs({'scope':['network']});server=self.journal.logs({'scope':['server']})
+        self.assertEqual(network['total'],2);self.assertTrue(all(row['scope']=='network' for row in network['items']))
+        self.assertEqual(server['total'],2);self.assertTrue(all(row['scope']=='server' for row in server['items']))
+        self.assertEqual({row['target'] for row in network['items']},{'mikrotik_system','network:link:ether1'})
+        self.assertEqual({row['target'] for row in server['items']},{'server_r710','server_r710:smart_sda'})
     def test_query_validation_and_incident_id_allowlist(self):
         for q in ({'page':['0']},{'page_size':['101']},{'q':['a'*121]},{'from':['0'],'to':[str(int(time.time()))]},
-                  {'severity':['ERROR']},{'page':['1','2']},{'url':['http://evil.example']}):
+                  {'severity':['ERROR']},{'scope':['desktop']},{'page':['1','2']},{'url':['http://evil.example']}):
             with self.assertRaises(ValueError):params(q,'logs')
         with self.assertRaises(ValueError):self.journal.detail('../../etc/passwd')
         self.assertIsNone(self.journal.detail('inc_event_99999'))

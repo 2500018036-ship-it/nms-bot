@@ -32,11 +32,15 @@ async def collect(item,allowed_hosts,credentials=None,previous=None,discovery=Fa
     elif method=='tcp':value=await tcp.probe(target,item['host'],item['monitor_port'])
     elif method=='dns':value=await dns.probe(target,item['host'],item['monitor_port'],item['dns_query'])
     elif method=='http':value=await probe(target,item['monitor_url'],allowed_hosts)
-    elif method=='snmp':value=await snmp.probe(target,item['host'],item['monitor_port'],(credentials or {}).get('snmp',{}),categories,previous)
+    elif method=='snmp':
+        categories = list(categories)
+        if item.get('type') in {'router', 'switch'}:
+            categories += [f'topology_{item["type"]}']
+        value=await snmp.probe(target,item['host'],item['monitor_port'],(credentials or {}).get('snmp',{}),categories,previous)
     elif method=='ssh':value=await ssh.probe(target,item['host'],item['monitor_port'],(credentials or {}).get('ssh',{}),categories,previous,item.get('vendor',''),item.get('model',''))
     else:return result(target,'inventory',error='adapter_not_configured')
     if method=='snmp' and value.get('error')=='timeout':
         availability=await icmp.probe(target+'_reachability',item['host'])
         value['reachability_status']=availability['status']
         value['reachability_method']='ICMP'
-    return {**value,'host':item['host'],'display_name':item['name']}
+    return {**value,'host':item['host'],'display_name':item['name'],**({'port':item['monitor_port']} if method=='snmp' else {})}

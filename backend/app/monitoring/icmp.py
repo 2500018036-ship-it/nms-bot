@@ -1,6 +1,9 @@
 """Unprivileged Linux ping socket; no shell, raw socket, or capabilities."""
 import asyncio
+import ipaddress
 import os
+from pathlib import Path
+import re
 import socket
 import struct
 import time
@@ -13,6 +16,28 @@ def checksum(data):
     return (~total)&65535
 
 async def _probe_once(target,host):
+    if os.name == 'nt':
+        try:
+            address = str(ipaddress.IPv4Address(host))
+            executable = Path(os.environ['SystemRoot']) / 'System32/ping.exe'
+            process = await asyncio.create_subprocess_exec(
+                str(executable), '-n', '1', '-w', '1200', address,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+            try:
+                output, _ = await asyncio.wait_for(process.communicate(), 3)
+            finally:
+                if process.returncode is None:
+                    process.kill()
+                    await process.wait()
+            if re.search(rb'\bTTL[= ]\d+', output, re.IGNORECASE):
+                rtt = re.search(rb'([=<])\s*(\d+)\s*ms\s+TTL', output, re.IGNORECASE)
+                latency = int(rtt[2]) if rtt and rtt[1] == b'=' else None
+                below = int(rtt[2]) if rtt and rtt[1] == b'<' else None
+                return result(target, 'ICMP echo', 'UP', host=address,
+                              latency_ms=latency, latency_below_ms=below)
+            return result(target, 'ICMP echo', 'DOWN', host=address, error='icmp_no_reply')
+        except (OSError, ValueError, TimeoutError):
+            return result(target, 'ICMP echo', error='icmp_unavailable', host=host)
     sock=None;started=time.monotonic()
     try:
         socket.inet_pton(socket.AF_INET,host)
@@ -48,3 +73,16 @@ async def probe(target,host):
         if value['status']!='DOWN':return value
         if attempt==1:await asyncio.sleep(0.15)
     return value
+
+
+async def measure(target, host):
+    samples = [await _probe_once(target, host) for _ in range(3)]
+    replies = [sample for sample in samples if sample['status'] == 'UP']
+    measured = [sample['latency_ms'] for sample in replies if sample.get('latency_ms') is not None]
+    bounds = [sample['latency_below_ms'] for sample in replies if sample.get('latency_below_ms') is not None]
+    complete = all(sample['status'] in {'UP', 'DOWN'} for sample in samples)
+    return result(target, 'ICMP echo', 'UP' if replies else 'DOWN' if complete else 'UNKNOWN',
+                  host=host, latency_ms=round(sum(measured) / len(measured), 2) if measured and not bounds else None,
+                  latency_below_ms=max(bounds) if bounds and not measured else None,
+                  packet_loss_percent=round(100 * (len(samples) - len(replies)) / len(samples), 1) if complete else None,
+                  sent=len(samples) if complete else None, received=len(replies) if complete else None)

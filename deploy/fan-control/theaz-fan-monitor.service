@@ -1,0 +1,17 @@
+[Unit]
+Description=THEAZ read-only R710 sensor collector for SNMP
+After=systemd-modules-load.service
+Conflicts=theaz-fan-guard.service
+
+[Service]
+Type=notify
+ExecStart=/usr/local/sbin/theaz-fan-host monitor
+RuntimeDirectory=theaz-fan
+RuntimeDirectoryMode=0755
+WatchdogSec=40s
+Restart=on-failure
+RestartSec=2
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -133,7 +133,7 @@ class PlatformAPITests(unittest.TestCase):
         code,_,headers=self.request('/api/auth/login','POST',dict(username='netadmin',password='test-only-'+'N'*30))
         self.assertEqual(code,200);self.cookie=headers['Set-Cookie'].split(';')[0]
         value=dict(name='Router',host='192.168.20.1',type='router',methods=['api'],interval=60,profile='network',enabled=True)
-        self.assertEqual(self.request('/api/platform/inventory','POST',{'value':value})[0],200)
+        self.assertEqual(self.request('/api/platform/inventory','POST',{'value':value})[0],403)
         self.assertEqual(self.request('/api/platform/settings','POST',{})[0],403)
         self.assertEqual(self.request('/api/platform/users')[0],403)
         self.assertEqual(self.request('/api/platform/audit')[0],200)
@@ -185,14 +185,14 @@ class PlatformAPITests(unittest.TestCase):
         self.assertEqual(self.db.db.execute('SELECT COUNT(*) FROM events').fetchone()[0],count)
     def test_configured_service_test_uses_cache_without_probe(self):
         self.admin()
-        value=dict(name='Debian',url='http://192.168.20.195/',kind='server',enabled=True,collector='debian')
+        value=dict(name='Debian',url='http://192.168.20.194/',kind='server',enabled=True,collector='debian')
         code,item,_=self.request('/api/platform/integrations','POST',{'value':value});self.assertEqual(code,200)
         with patch('app.dashboard.platform_api.probe',AsyncMock()) as probe:
             result=self.request('/api/platform/integrations/'+item['id']+'/test','POST',{})
         self.assertEqual(result[1]['source'],'shared-monitoring-cache');probe.assert_not_called()
-    def test_batch_import_validates_all_before_writing(self):
+    def test_inventory_batch_import_cannot_bypass_discovery(self):
         self.admin();value=dict(name='Router',host='192.168.20.1',type='router',methods=['api'],interval=60,profile='network',enabled=True)
-        self.assertEqual(self.request('/api/platform/inventory/import','POST',dict(devices=[value,dict(value,host='127.0.0.1')]))[0],400)
+        self.assertEqual(self.request('/api/platform/inventory/import','POST',dict(devices=[value,dict(value,host='127.0.0.1')]))[0],403)
         self.assertEqual(self.server.platform.store.list('inventory'),[])
     def test_assistant_unavailable_is_explicit_and_no_question_in_audit(self):
         self.login();self.assertEqual(self.request('/api/platform/ask','POST',{'question':'Secret example question'})[0],400)
@@ -268,7 +268,7 @@ class ProbeSecurityTests(unittest.IsolatedAsyncioTestCase):
         from app.ai.tool_registry import Registry
         with tempfile.TemporaryDirectory() as directory:
             cfg=Settings('x',frozenset({1}),'',('m',),data_dir=directory);database=Database(directory);monitor=Monitoring(cfg,database)
-            item=monitor.platform.save('integrations',{'value':dict(name='Debian',url='http://192.168.20.195/',kind='server',enabled=True,collector='debian')},'admin')
+            item=monitor.platform.save('integrations',{'value':dict(name='Debian',url='http://192.168.20.194/',kind='server',enabled=True,collector='debian')},'admin')
             registry=Registry();monitor.register(registry);monitor.check=AsyncMock(return_value={'target':'debian','status':'UP'})
             value=await registry.execute('check_integration',json.dumps({'integration_id':item['id']}))
             self.assertEqual(value['status'],'UP');monitor.check.assert_awaited_once_with('debian')

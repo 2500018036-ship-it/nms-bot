@@ -46,14 +46,18 @@ class Dashboard:
             if target.startswith(('service_','inventory_')) and target not in service_intervals:continue
             checks.append(projection.check(value,ts,now,service_intervals.get(target,self.settings.poll_interval)))
         states = []
+        hidden_incidents=set(self.platform.store.hidden_incidents())
         for key, payload in db.execute('SELECT key,payload FROM alert_state LIMIT 500'):
             value = json.loads(payload)
             if value.get('active'):
+                current=db.execute("SELECT id FROM incidents WHERE key=? AND status='ACTIVE'",(key,)).fetchone()
+                if current and current[0] in hidden_incidents:continue
                 last = value.get('last_event') or {'kind': 'ALERT', 'value': value.get('last_value') or {}}
                 states.append({'key': projection.text(key), 'active': True, 'first_seen': value.get('first_seen'),
                     'last_event': projection.event(last, key, 'ALERT'),
                     'pending': projection.event(value['pending'], key) if value.get('pending') else None})
         return {'checks': checks, 'alerts': states, 'server_time': now, 'interval': self.settings.poll_interval,
+            'topology_local_client_ip': os.getenv('NMS_TOPOLOGY_LOCAL_CLIENT_IP', ''),
             'version': __version__, 'source': 'shared-monitoring-cache'}
 
     def devices(self, checks):
@@ -171,7 +175,7 @@ class Dashboard:
                 if code == 401 and self.path == '/': self.send_header('WWW-Authenticate', 'Basic realm="NMS private", charset="UTF-8"')
                 self.end_headers()
                 try: self.wfile.write(body)
-                except (BrokenPipeError, ConnectionResetError): pass
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError): pass
 
             def safe_request(self, post=False):
                 if len(self.path) > 2048: self.reply(414, {'error': 'request_too_large'}); return False
@@ -198,6 +202,8 @@ class Dashboard:
                 return blocked
 
             def basic(self):
+                if owner.sessions.admin_only:
+                    return False
                 try:
                     auth = self.headers.get('Authorization', '')
                     if len(auth) > 512 or not auth.startswith('Basic '): return False
@@ -284,8 +290,10 @@ class Dashboard:
         self.server.get_request = get_request
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True, name='dashboard')
         self.thread.start()
+        self.platform.network_discovery.start()
         return self.server.server_address[1]
 
     def stop(self):
+        self.platform.network_discovery.stop.set()
         if self.server: self.server.shutdown(); self.server.server_close()
         if self.thread: self.thread.join(timeout=2)

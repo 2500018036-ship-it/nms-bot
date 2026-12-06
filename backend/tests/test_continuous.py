@@ -296,7 +296,7 @@ class ICMPTests(unittest.IsolatedAsyncioTestCase):
         async def send(sock,packet):sent.append(packet)
         async def receive(sock,n):return b'\0\0'+sent[0][2:]
         loop=NS(sock_sendall=send,sock_recv=receive)
-        with patch('app.monitoring.icmp.socket.socket',return_value=fake) as create,patch('app.monitoring.icmp.asyncio.get_running_loop',return_value=loop):
+        with patch('app.monitoring.icmp.os.name','posix'),patch('app.monitoring.icmp.socket.socket',return_value=fake) as create,patch('app.monitoring.icmp.asyncio.get_running_loop',return_value=loop):
             value=await icmp.probe('device','192.168.20.1')
         self.assertEqual(value['status'],'UP');self.assertEqual(create.call_args.args[1],__import__('socket').SOCK_DGRAM)
         fake.close.assert_called_once()

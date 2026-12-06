@@ -1,5 +1,6 @@
 """Encrypted, narrowly scoped storage for device and service credentials."""
 import base64
+from contextlib import nullcontext
 import json
 import os
 import re
@@ -138,7 +139,7 @@ class CredentialVault:
     def _aad(target_type, target_id):
         return f'nms-credentials:v{CredentialVault.VERSION}:{target_type}:{target_id}'.encode('ascii')
 
-    def save(self, target_type, target_id, body, actor):
+    def save(self, target_type, target_id, body, actor, *, transaction=None):
         clean, plaintext = self.validate(body)
         key = self._key()
         nonce = secrets.token_bytes(12)
@@ -147,7 +148,7 @@ class CredentialVault:
         except Exception:
             raise CredentialVaultUnavailable('credential_vault_unavailable') from None
         count = len(clean['gui']['fields']) + len(clean['custom_fields']) + len(clean['wifi_networks']) + sum(bool(clean['gui'][k]) for k in ('username', 'password')) + sum(bool(clean['snmp'][k]) for k in ('community','username','auth_secret','privacy_secret')) + sum(bool(clean['ssh'][k]) for k in ('username','password','host_key_data'))
-        with self.store.db() as db:
+        with (self.store.db() if transaction is None else nullcontext(transaction)) as db:
             db.execute('''INSERT INTO credential_records(target_type,target_id,nonce,ciphertext,updated) VALUES(?,?,?,?,?)
                 ON CONFLICT(target_type,target_id) DO UPDATE SET nonce=excluded.nonce,ciphertext=excluded.ciphertext,updated=excluded.updated''',
                 (target_type, target_id, nonce, ciphertext, time.time()))

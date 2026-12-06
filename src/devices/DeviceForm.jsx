@@ -24,7 +24,7 @@ export function DeviceForm({ device, inventory, service, onClose, onSaved }) {
   }
   const field = (key, label, options = {}) => <div className={options.wide ? 'col-12' : 'col-md-6'}><label className="form-label" htmlFor={`device-${key}`}>{label}</label><input id={`device-${key}`} className={`form-control ${errors[key] ? 'is-invalid' : ''}`} value={form[key]} onChange={(e) => set(key, e.target.value)} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} {...options.input} />{errors[key] && <div className="invalid-feedback" id={`error-${key}`}>{errors[key]}</div>}</div>
   return <Modal title={device ? 'Edit konfigurasi perangkat' : 'Tambah konfigurasi perangkat'} onClose={busy ? () => {} : onClose} footer={<><button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Batal</button><button type="submit" form="device-form" className="btn btn-primary" disabled={busy}>{busy ? 'Memproses…' : service.canWrite ? 'Simpan konfigurasi' : 'Validasi konfigurasi'}</button></>}>
-    <div className="alert alert-info small">Metadata inventaris disimpan di backend. Profil dan metode yang dipilih tidak otomatis mengaktifkan collector atau protokol perangkat. Kredensial perangkat tetap berada di server.</div>
+    <div className="alert alert-info small">Metadata inventaris disimpan di backend. Profil dan metode yang dipilih tidak otomatis mengaktifkan monitoring atau protokol perangkat. Kredensial perangkat tetap berada di server.</div>
     <form id="device-form" onSubmit={submit} noValidate>
       {!!Object.keys(errors).length && <div className="alert alert-danger" role="alert" tabIndex={-1} ref={summary}>Periksa konfigurasi: {errors.form || 'ada field yang belum valid.'}</div>}
       {message && <div className="alert alert-info" role="status">{message}</div>}
@@ -40,7 +40,7 @@ export function DeviceForm({ device, inventory, service, onClose, onSaved }) {
         {field('tagsText', 'Tag (pisahkan dengan koma)', { wide: true, input: { placeholder: 'critical, lan, rack-a' } })}
         {errors.tags && <div className="col-12 text-danger small">{errors.tags}</div>}
         <div className="col-12"><div className="form-check form-switch"><input id="device-enabled" className="form-check-input" type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} /><label className="form-check-label" htmlFor="device-enabled">Konfigurasi monitoring aktif</label></div></div>
-        <div className="col-12"><div className="alert alert-secondary small mb-0"><strong>Rancangan metrik: </strong>{profiles[form.profile]?.metrics.join(' · ')}<div className="mt-1">Metrik aktual mengikuti kemampuan perangkat, metode, dan collector. Profil ini tidak mengaktifkan protokol atau mengubah konfigurasi jaringan.</div></div></div>
+        <div className="col-12"><div className="alert alert-secondary small mb-0"><strong>Rancangan metrik: </strong>{profiles[form.profile]?.metrics.join(' · ')}<div className="mt-1">Metrik aktual mengikuti kemampuan perangkat dan metode monitoring. Profil ini tidak mengaktifkan protokol atau mengubah konfigurasi jaringan.</div></div></div>
       </div>
     </form>
   </Modal>

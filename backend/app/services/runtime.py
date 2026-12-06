@@ -75,6 +75,9 @@ async def run(settings):
             ('monitor-scheduler',scheduler.run),('heartbeat',scheduler.heartbeat),
             ('inventory-polling',scheduler.inventory_polling),('device-config-backups',scheduler.device_backups),
             ('notification-worker',scheduler.notifier),('telegram-transport',bridge.run),('portal-verification',scheduler.portal_polling))]
+        if __import__('os').getenv('NMS_SERVER_MONITORING') == 'true':
+            from app.monitoring.server_health import run as server_polling
+            tasks.append(asyncio.create_task(server_polling(database, scheduler.alerts), name='server-health'))
         scheduler.readiness=lambda:all(not t.done() for t in tasks if t.get_name()!='telegram-transport')
         if settings.continuous_enabled:
             from app.services.network import NetworkService

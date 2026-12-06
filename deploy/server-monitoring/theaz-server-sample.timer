@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect THEAZ server telemetry periodically
+
+[Timer]
+OnBootSec=15s
+OnUnitInactiveSec=25s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

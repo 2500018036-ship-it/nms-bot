@@ -56,7 +56,7 @@ test('inventory adapter writes validated server metadata without claiming collec
   const platform={canManage:true,inventory:[value],mutate:async(path,body)=>{calls.push({path,body});return {ok:true}}}
   const service=serverInventory(platform,[{id:'device_1',name:'Router',host:value.host,collectors:['mikrotik_system']}],{checks:[{id:'mikrotik_system',status:'UP',stale:false}]})
   await service.setEnabled(value.id,false);assert.equal(calls[0].body.revision,3);assert.equal(calls[0].body.value.enabled,false);assert.equal(calls[0].body.value.created_at,undefined)
-  const result=await service.testConnection(value.id);assert.match(result.message,/snapshot collector bersama/);assert.equal(calls.length,1)
+  const result=await service.testConnection(value.id);assert.match(result.message,/snapshot monitoring bersama/);assert.equal(calls.length,1)
   assert.equal((await service.discover('192.168.20.0/24')).length,1);assert.equal((await service.discover('192.168.30.0/24')).length,0)
 })
 test('acknowledgment remains separate from incident status and filters secret fields',()=>{

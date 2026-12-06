@@ -15,7 +15,7 @@
     },
     "host_debian": {
       "name": "Debian Docker server",
-      "host": "192.168.20.195",
+      "host": "192.168.20.194",
       "alert_on_unreachable": true
     },
     "host_proxmox": {

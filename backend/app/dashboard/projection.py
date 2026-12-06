@@ -27,7 +27,7 @@ def sample_time(row, saved):
     except (KeyError, ValueError, TypeError, AttributeError): return saved
 
 def check(row, saved, now, interval):
-    out = project(row, 'target,method,timestamp,host,display_name,reachability_status,reachability_method,address_source,previous_host,port,latency_ms,packet_loss_percent,http_status,query,cpu_percent,memory_percent,memory_total,memory_available,uptime_seconds,age_seconds,scan_truncated,management_configured,neighbor_read_status,embedding_supported,configuration_hash')
+    out = project(row, 'target,method,timestamp,host,display_name,device_type,reachability_status,reachability_method,address_source,previous_host,port,latency_ms,packet_loss_percent,http_status,query,cpu_percent,memory_percent,memory_total,memory_available,uptime_seconds,age_seconds,scan_truncated,management_configured,neighbor_read_status,embedding_supported,configuration_hash')
     out['sample_epoch'] = sample_time(row, saved)
     out['reported_status'] = row.get('status') if row.get('status') in STATUS else 'UNKNOWN'
     out['stale_after_seconds'] = max(120,min(10800,interval*3))
@@ -37,6 +37,9 @@ def check(row, saved, now, interval):
     if isinstance(error, str) and re.fullmatch(r'[\w:.-]{1,80}', error): out['error'] = error
     out['read_state'] = ('stale' if out['stale'] else 'offline' if out['status'] == 'DOWN' else
                          'collection_failed' if error else 'unavailable' if out['status'] == 'UNKNOWN' else out['status'].lower())
+    out.update(project(row,'latency_below_ms,sent,received'))
+    if isinstance(row.get('connectivity'),dict):
+        out['connectivity']=project(row['connectivity'],'method,status,latency_ms,latency_below_ms,packet_loss_percent,sent,received')
     out['answers'] = [text(a) for a in row.get('answers', [])[:8] if isinstance(a, str)] if isinstance(row.get('answers'), list) else []
     out['disks'] = rows(row.get('disks'), 'path,used_percent,total,used,free', 32)
     out['vlans']=rows(row.get('vlans'),'name,vlan-id,interface,disabled',128)
@@ -45,6 +48,7 @@ def check(row, saved, now, interval):
     if type(row.get('temperature')) in (int,float) and math.isfinite(row['temperature']):out['temperature']=row['temperature']
     out['interfaces'] = rows(row.get('interfaces'), 'index,name,type,running,disabled,status,rx_bps,tx_bps,capacity_bps,utilization_percent,sample_seconds,duplex,rx_bytes,tx_bytes,rx_errors,tx_errors,rx_drops,tx_drops,mtu', 200)
     out['nodes'] = rows(row.get('nodes'), 'id,node,status,cpu,maxcpu,mem,maxmem,disk,maxdisk,uptime', 16)
+    out['topology_neighbors'] = rows(row.get('topology_neighbors'), 'protocol,port,host,mac,name,vlan', 160)
     out['guests'] = rows(row.get('guests'), 'id,vmid,name,node,type,status,cpu,maxcpu,mem,maxmem,disk,maxdisk,uptime,netin,netout,diskread,diskwrite', 100)
     out['storage'] = rows(row.get('storage'), 'id,node,storage,status,disk,maxdisk', 50)
     out['tasks'] = rows(row.get('tasks'), 'node,type,status,starttime,endtime', 40)

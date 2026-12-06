@@ -11,7 +11,8 @@ import { LoginPage } from '../pages/LoginPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { ReportsPage, HealthPage } from '../pages/MonitoringPages'
 import { NetworkPage } from '../pages/NetworkPage'
-import { ServersPage } from '../pages/ServersPage'
+import { ServerMonitoringPage } from '../pages/ServerMonitoringPage'
+import { NetworkDiscoveryPage } from '../pages/NetworkDiscoveryPage'
 import { DevicesPage } from '../pages/DevicesPage'
 import { AlertsPage } from '../pages/AlertsPage'
 import { AccessPortalPage } from '../pages/AccessPortalPage'
@@ -42,7 +43,9 @@ export function AppRouter() {
         <Route element={<AppLayout />}>
           <Route index element={<OverviewPage />} />
           <Route path="network" element={<NetworkPage />} />
-          <Route path="servers" element={<ServersPage />} />
+          <Route path="servers/:section?" element={<ServerMonitoringPage />} />
+          <Route path="fan-control" element={<Navigate to="/servers/fans" replace />} />
+          <Route path="network-discovery" element={<NetworkDiscoveryPage />} />
           <Route path="topology" element={<TopologyEditor />} />
           <Route path="devices" element={<DevicesPage />} />
           <Route path="access" element={<AccessPortalPage />} />

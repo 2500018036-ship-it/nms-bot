@@ -22,7 +22,7 @@ export function createDemoSession() {
     ] }),
     sample('demo-switch', 'SNMP read-only · DEMO', 'UP', { host: '192.0.2.2', interfaces: [{ name: 'port-1', type: 'ethernet', status: 'UP', rx_bps: 38000000, tx_bps: 11000000, capacity_bps: 1000000000, utilization_percent: 3.8, sample_seconds: 30 }] }),
     sample('debian', 'host /proc snapshot · DEMO', 'UP', { host: '192.0.2.10', cpu_percent: 27, memory_percent: 61, uptime_seconds: 456000, disks: [{ path: '/', used_percent: 48, total: 100000000000, used: 48000000000 }, { path: '/data', used_percent: 76, total: 500000000000, used: 380000000000 }] }),
-    sample('docker', 'restricted collector · DEMO', 'DEGRADED', { containers: [
+    sample('docker', 'monitoring terbatas · DEMO', 'DEGRADED', { containers: [
       { name: 'demo-nms', state: 'running', health: 'healthy', image: 'example/nms:demo', restart_count: 0, cpu_percent: 2.8, memory_bytes: 90000000, memory_limit_bytes: 512000000 },
       { name: 'demo-worker', state: 'running', health: 'unhealthy', image: 'example/worker:demo', restart_count: 4, cpu_percent: 104, memory_bytes: 200000000, memory_limit_bytes: 512000000 },
     ] }),
