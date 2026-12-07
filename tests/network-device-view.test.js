@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {networkDeviceView} from '../src/data/networkDeviceView.js'
+import {physicalInfrastructureDevices} from '../src/data/physicalInfrastructure.js'
 test('network filter separates devices and uses readable names instead of internal IDs',()=>{
  const core={interfaces:[{sourceId:'inventory_inv_a',name:'ether1'},{sourceId:'inventory_inv_b',name:'port1'}],traffic:[{sourceId:'inventory_inv_a',name:'ether1',rx:9},{sourceId:'inventory_inv_b',name:'port1',rx:20}],services:[]}
  const inventory=[{id:'inv_a',host:'192.168.20.1',name:'Router utama',type:'router',enabled:true,monitor_method:'snmp'},{id:'inv_b',host:'192.168.10.26',name:'Switch Cisco',type:'switch',enabled:true,monitor_method:'snmp'}]
@@ -25,4 +26,22 @@ test('network picker excludes DHCP clients, generic assets and web services',()=
  assert.deepEqual(view.devices.map(device=>device.id),['inv_router','inv_server','inv_container_host'])
  assert.equal(view.device.id,'inv_router')
  assert.deepEqual(view.interfaces.map(row=>row.name),['ether1'])
+})
+
+test('physical infrastructure picker contains only physical network devices and server hosts',()=>{
+ const inventory=[
+  {id:'gateway',name:'Gateway upstream hasil audit route',type:'router'},
+  {id:'debian',name:'Debian Docker server',type:'server'},
+  {id:'proxmox',name:'Proxmox node',type:'hypervisor'},
+  {id:'mikrotik',name:'MikroTik gateway',type:'router'},
+  {id:'switch',name:'Cisco SF200-24',type:'switch'},
+  {id:'tlwr',name:'TLWR820N (DHCP)',type:'router',follow_dhcp:true},
+  {id:'client',name:'ajilll (DHCP)',type:'computer',follow_dhcp:true},
+  {id:'phone',name:'iPhone (DHCP)',type:'phone'},
+  {id:'dns',name:'Technitium host',type:'dns'},
+  {id:'cloud',name:'Cloud storage HTTPS',type:'service'},
+  {id:'web',name:'Web HTTPS virtual host',type:'service'},
+  {id:'vm',name:'VM server',type:'server',component_kind:'vm',parent_id:'proxmox'},
+ ]
+ assert.deepEqual(physicalInfrastructureDevices(inventory).map(device=>device.id),['gateway','debian','proxmox','mikrotik','switch'])
 })
